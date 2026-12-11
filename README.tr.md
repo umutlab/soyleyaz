@@ -37,8 +37,8 @@ Dikte etmeden önce ayarlar penceresinden bir model indir.
 Ses yalnızca bellekte tutulur, diske yazılmaz. Tek internet erişimi Hugging Face'ten
 model indirme (HTTPS, sabit SHA-256 ile doğrulanır) ve en son sürüm numarasıyla notları için
 günde bir GitHub'a yapılan istektir (kapatılabilir). Güncelleme kendiliğinden indirilmez ya da
-çalıştırılmaz. Yerel derleme, güncellemeyi yalnızca derlerken `DIKTE_REPO=sahip/ad` verilirse
-denetler.
+çalıştırılmaz. Yerel derleme, güncellemeyi yalnızca derlerken `DIKTE_REPO=sahip/ad` ve `DIKTE_REPO_ID` (deponun sayısal kimliği)
+verilirse denetler.
 
 ## Sınırlar
 

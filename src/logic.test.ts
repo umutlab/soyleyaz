@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { dictionaries, t } from "./i18n";
-import { canFinishSetup, formatTime, overlayView, shortcutFrom, serial } from "./logic";
+import { canFinishSetup, formatTime, overlayView, shortcutFrom, serial, updateMessage } from "./logic";
 
 const keys = (over: Partial<KeyboardEvent>) =>
   ({ ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, code: "", ...over });
@@ -40,6 +40,17 @@ describe("shortcutFrom paste keys", () => {
     expect(shortcutFrom(keys({ ctrlKey: true, shiftKey: true, code: "KeyV" }))).toBe(
       "Ctrl+Shift+V",
     );
+  });
+});
+
+describe("updateMessage", () => {
+  test("a running or failed check is never hidden by an older result", () => {
+    expect(updateMessage(true, true, "updateChecking")).toBe("updateChecking");
+    expect(updateMessage(true, true, "updateFailed")).toBe("updateFailed");
+    expect(updateMessage(true, true, null)).toBe("update-available");
+    expect(updateMessage(true, false, "updateLatest")).toBe("updateLatest");
+    expect(updateMessage(true, false, null)).toBeNull();
+    expect(updateMessage(false, false, null)).toBe("updateUnavailable");
   });
 });
 

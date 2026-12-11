@@ -5,7 +5,7 @@ import { renderHistory } from "./history";
 import { renderUpdate } from "./updates";
 import { isKey, t, type Key } from "./i18n";
 import { api, type ModelId, type ModelStatus, type Settings } from "./ipc";
-import { canFinishSetup, serial, shortcutFrom } from "./logic";
+import { canFinishSetup, serial, shortcutFrom, type CheckState } from "./logic";
 
 let settings: Settings;
 let models: ModelStatus[] = [];
@@ -13,7 +13,7 @@ let downloading: ModelId | null = null;
 let testingMic = false;
 let capturing = false;
 let draft = false;
-let checked: Key | null = null;
+let checked: CheckState = null;
 let dictionaryTimer: number | undefined;
 const DICTIONARY_SAVE_MS = 400;
 
@@ -200,8 +200,14 @@ function bindControls() {
   });
   byId("update-check").addEventListener("click", async () => {
     checked = "updateChecking";
-    await refreshUpdate();
-    await api.checkUpdate();
+    try {
+      await refreshUpdate();
+      await api.checkUpdate();
+    } catch (error) {
+      checked = null;
+      showError(error);
+      await refreshUpdate();
+    }
   });
   byId("update-open").addEventListener("click", () => api.openUpdate().catch(showError));
   byId("mic-test").addEventListener("click", toggleMicTest);
@@ -233,15 +239,23 @@ async function bindEvents() {
     await refreshModels();
   });
   await listen("history-changed", refreshHistory);
-  await listen("update-changed", refreshUpdate);
+  // A completed check, manual or daily, makes an old failure message wrong.
+  await listen("update-changed", async () => {
+    checked = null;
+    await refreshUpdate();
+  });
   await listen<"found" | "latest" | "failed">("update-checked", async ({ payload }) => {
     checked = payload === "failed" ? "updateFailed" : payload === "latest" ? "updateLatest" : null;
     await refreshUpdate();
   });
-  await listen<string>("notice", ({ payload }) => showError(payload));
+  await listen<string>("notice", ({ payload }) => {
+    // Has its own section; it is not an error.
+    if (payload !== "update-available") showError(payload);
+  });
   // The window was closed: the backend already stopped the microphone.
   await listen("settings-hidden", () => {
     saveDictionary();
+    checked = null;
     testingMic = false;
     capturing = false;
     byId<HTMLProgressElement>("mic-level").value = 0;

@@ -113,7 +113,7 @@ pub struct UpdateStatus {
 #[tauri::command]
 pub fn get_update(context: Shared) -> UpdateStatus {
     UpdateStatus {
-        configured: update::valid_repository(update::REPOSITORY),
+        configured: update::configured(),
         release: lock(&context.update).clone(),
     }
 }

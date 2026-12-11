@@ -13,6 +13,7 @@ jobs:
     env:
       # Where the built app looks for newer releases.
       DIKTE_REPO: ${{ github.repository }}
+      DIKTE_REPO_ID: ${{ github.repository_id }}
     steps:
       - uses: actions/checkout@v4
         with:

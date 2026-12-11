@@ -6,6 +6,15 @@ type KeyChord = Pick<KeyboardEvent, "ctrlKey" | "shiftKey" | "altKey" | "metaKey
 const NAMED_KEYS = ["Space", "Insert", "Home", "End", "PageUp", "PageDown"];
 
 /** A shortcut string the app can register, or null if it would be unusable. */
+export type CheckState = "updateChecking" | "updateFailed" | "updateLatest" | null;
+
+/** Which line to show; a running or failed check outranks an older result. */
+export function updateMessage(configured: boolean, found: boolean, checked: CheckState) {
+  if (!configured) return "updateUnavailable";
+  if (checked === "updateChecking" || checked === "updateFailed") return checked;
+  return found ? "update-available" : checked;
+}
+
 /** Runs async tasks one after another, so a slow one cannot be overtaken. */
 export function serial() {
   let tail: Promise<unknown> = Promise.resolve();
