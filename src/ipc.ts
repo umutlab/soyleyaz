@@ -14,6 +14,12 @@ export interface Settings {
   onboarded: boolean;
   dictionary: string;
   sounds: boolean;
+  check_updates: boolean;
+}
+
+export interface UpdateStatus {
+  configured: boolean;
+  release: { version: string; notes: string } | null;
 }
 
 export interface HistoryEntry {
@@ -40,6 +46,9 @@ export const api = {
   getHistory: () => invoke<HistoryEntry[]>("get_history"),
   copyHistory: (id: number) => invoke<void>("copy_history", { id }),
   clearHistory: () => invoke<void>("clear_history"),
+  getUpdate: () => invoke<UpdateStatus>("get_update"),
+  checkUpdate: () => invoke<void>("check_update"),
+  openUpdate: () => invoke<void>("open_update"),
   takeNotice: () => invoke<string | null>("take_notice"),
   micTestStop: () => invoke<void>("mic_test_stop"),
   appInfo: () => invoke<{ version: string; portable: boolean }>("app_info"),

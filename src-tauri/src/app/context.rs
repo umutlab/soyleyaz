@@ -6,6 +6,7 @@ use crate::history::History;
 use crate::models::catalog::{spec, vad_spec, ModelSpec};
 use crate::paths::AppPaths;
 use crate::state::Input;
+use crate::update::Release;
 use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
@@ -30,6 +31,8 @@ pub struct Context {
     pub notice_until: Mutex<Option<Instant>>,
     pub idle: AtomicBool,
     pub paused: AtomicBool,
+    /// The newer release found by the last check.
+    pub update: Mutex<Option<Release>>,
     /// A notice raised before the windows were listening.
     pub pending_notice: Mutex<Option<NoticeKind>>,
 }

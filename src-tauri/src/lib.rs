@@ -9,4 +9,5 @@ pub mod paths;
 pub mod sound;
 pub mod state;
 pub mod transcribe;
+pub mod update;
 pub mod vocabulary;

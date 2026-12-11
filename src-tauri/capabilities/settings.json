@@ -21,6 +21,9 @@
     "allow-take-notice",
     "allow-get-history",
     "allow-copy-history",
-    "allow-clear-history"
+    "allow-clear-history",
+    "allow-get-update",
+    "allow-check-update",
+    "allow-open-update"
   ]
 }

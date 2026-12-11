@@ -1,13 +1,14 @@
 //! Calls available to the settings window.
 
 use super::context::{lock, notice_name, Context, EngineMsg};
-use super::{runtime, shortcuts, sync_autostart, tray};
+use super::{runtime, shortcuts, sync_autostart, tray, updates};
 use crate::audio::capture::{list_microphones as microphones, Recording};
 use crate::config::{save_settings, valid_shortcut, ModelId, Settings, MAX_DICTIONARY_BYTES};
 use crate::history::Entry;
 use crate::models::catalog::{spec, vad_spec};
 use crate::models::download::{download, verify};
 use crate::state::Input;
+use crate::update::{self, Release};
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -100,6 +101,32 @@ pub fn copy_history(context: Shared, id: u64) -> Result<(), String> {
 #[tauri::command]
 pub fn clear_history(context: Shared) {
     lock(&context.history).clear();
+}
+
+#[derive(Serialize)]
+pub struct UpdateStatus {
+    /// `false` in a build that was not told where releases are published.
+    configured: bool,
+    release: Option<Release>,
+}
+
+#[tauri::command]
+pub fn get_update(context: Shared) -> UpdateStatus {
+    UpdateStatus {
+        configured: update::valid_repository(update::REPOSITORY),
+        release: lock(&context.update).clone(),
+    }
+}
+
+#[tauri::command]
+pub fn check_update(app: AppHandle, context: Shared) {
+    updates::check_now(app, context.inner().clone());
+}
+
+#[tauri::command]
+pub fn open_update(context: Shared) -> Result<(), String> {
+    let release = lock(&context.update).clone().ok_or("update-open-failed")?;
+    update::open_page(&release).map_err(|_| "update-open-failed".into())
 }
 
 #[tauri::command]

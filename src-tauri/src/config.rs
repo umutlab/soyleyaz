@@ -55,6 +55,8 @@ pub struct Settings {
     /// The user's own words, one per line.
     pub dictionary: String,
     pub sounds: bool,
+    /// Asks GitHub once a day whether a newer release exists.
+    pub check_updates: bool,
 }
 
 /// Far more than the speech model can use; stops a runaway settings file.
@@ -74,6 +76,7 @@ impl Default for Settings {
             onboarded: false,
             dictionary: String::new(),
             sounds: true,
+            check_updates: true,
         }
     }
 }

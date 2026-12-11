@@ -7,6 +7,7 @@ mod overlay;
 mod runtime;
 mod shortcuts;
 mod tray;
+mod updates;
 
 use crate::config::{first_run_aware, Settings};
 use crate::paths::resolve_paths;
@@ -73,6 +74,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         inputs,
         engine: engine_tx,
         history: Mutex::default(),
+        update: Mutex::default(),
         download: Mutex::new(None),
         notice_until: Mutex::new(None),
         idle: AtomicBool::new(true),
@@ -86,6 +88,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     overlay::create(&handle, &context)?;
     tray::create(&handle, context.clone())?;
     start_threads(&handle, &context, input_rx, engine_rx);
+    updates::run_daily(handle.clone(), context.clone());
     register_shortcut(&handle, &context, &settings);
     // Only refreshes the path of an entry that exists and is enabled, so a
     // "disabled" choice made in Task Manager is respected.
@@ -156,6 +159,9 @@ pub fn run() {
             commands::get_history,
             commands::copy_history,
             commands::clear_history,
+            commands::get_update,
+            commands::check_update,
+            commands::open_update,
         ])
         .on_window_event(|window, event| {
             // Closing the settings window keeps the app in the tray.

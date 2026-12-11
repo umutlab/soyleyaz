@@ -10,6 +10,9 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    env:
+      # Where the built app looks for newer releases.
+      DIKTE_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
         with:

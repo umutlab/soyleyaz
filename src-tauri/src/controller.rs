@@ -46,6 +46,7 @@ pub enum NoticeKind {
     GpuUnavailable,
     ShortcutTaken,
     TranscribeFailed,
+    UpdateAvailable,
 }
 
 pub struct Controller<R: Recorder, H: Host> {

@@ -35,7 +35,10 @@ Download a model from the settings window before dictating.
 ## Privacy
 
 Audio is kept in memory only and never written to disk. The only network access is
-the model download from Hugging Face, over HTTPS and checked against a pinned SHA-256.
+the model download from Hugging Face, over HTTPS and checked against a pinned SHA-256, and
+a daily request to GitHub for the latest release number and notes (can be turned off).
+Updates are never downloaded or run automatically. A local build checks for updates only
+when `DIKTE_REPO=owner/name` is set at build time.
 
 ## Limits
 

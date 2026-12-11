@@ -70,6 +70,17 @@
         <button id="history-clear" type="button" data-i18n="historyClear"></button>
       </section>
 
+      <section aria-labelledby="update-title">
+        <h2 id="update-title" data-i18n="updates"></h2>
+        <p id="update-status" role="status"></p>
+        <div id="update-found" hidden>
+          <pre id="update-notes"></pre>
+          <button id="update-open" class="primary" type="button" data-i18n="updateOpen"></button>
+        </div>
+        <label class="row"><span data-i18n="checkUpdates"></span><input type="checkbox" id="check_updates" /></label>
+        <button id="update-check" type="button" data-i18n="updateCheck"></button>
+      </section>
+
       <section aria-labelledby="general-title">
         <h2 id="general-title" data-i18n="general"></h2>
         <label class="row"><span data-i18n="autostart"></span><input type="checkbox" id="autostart" /></label>

@@ -17,6 +17,9 @@ fn main() {
         "get_history",
         "copy_history",
         "clear_history",
+        "get_update",
+        "check_update",
+        "open_update",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to run the Tauri build script");
