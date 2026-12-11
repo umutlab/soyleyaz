@@ -50,7 +50,7 @@ jobs:
       - name: Installer and portable zip
         run: |
           $env:VULKAN_SDK = (Get-ChildItem C:\VulkanSDK | Sort-Object Name | Select-Object -Last 1).FullName
-          powershell -File scripts/dev.ps1 npx tauri build -- -- --locked
+          powershell -File scripts/dev.ps1 node node_modules/@tauri-apps/cli/tauri.js build -- --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -File scripts/package-portable.ps1
       - name: Checksums
