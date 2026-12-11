@@ -14,6 +14,9 @@ $env:PATH = "$env:VULKAN_SDK\Bin;$env:PATH"
 
 # The Visual Studio generator exceeds the 260 character path limit; Ninja does not.
 $env:CMAKE_GENERATOR = 'Ninja'
+# whisper.cpp must use the same static C++ runtime as the Rust code (.cargo/config.toml).
+$env:CMAKE_MSVC_RUNTIME_LIBRARY = 'MultiThreaded'
+$env:CMAKE_POLICY_DEFAULT_CMP0091 = 'NEW'
 if (-not $env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR = 'C:\dk' }
 
 if ($args.Count -eq 0) { throw 'usage: dev.ps1 <command> [arguments]' }
