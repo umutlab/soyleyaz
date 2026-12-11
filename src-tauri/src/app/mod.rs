@@ -8,7 +8,7 @@ mod runtime;
 mod shortcuts;
 mod tray;
 
-use crate::config::{load_settings, Settings};
+use crate::config::{first_run_aware, Settings};
 use crate::paths::resolve_paths;
 use context::{Context, EngineMsg};
 use std::path::PathBuf;
@@ -24,7 +24,6 @@ fn webview_dir(context: &Context) -> PathBuf {
     context.paths.models_dir.with_file_name("webview")
 }
 
-/// Also rewrites the registered path, so a moved portable folder keeps starting.
 fn sync_autostart(app: &AppHandle, enabled: bool) {
     // A development build must not register itself to run at login.
     if cfg!(debug_assertions) {
@@ -64,7 +63,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let exe = std::env::current_exe()?;
     let exe_dir = exe.parent().ok_or("executable has no folder")?;
     let paths = resolve_paths(exe_dir, &app.path().app_data_dir()?);
-    let settings = load_settings(&paths.config_file);
+    let settings = first_run_aware(&paths.config_file, paths.portable);
 
     let (inputs, input_rx) = channel();
     let (engine_tx, engine_rx) = channel();
@@ -77,6 +76,8 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         download: Mutex::new(None),
         notice_until: Mutex::new(None),
         idle: AtomicBool::new(true),
+        paused: AtomicBool::new(false),
+        pending_notice: Mutex::new(None),
     });
     app.manage(context.clone());
     let handle = app.handle().clone();
@@ -86,7 +87,12 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     tray::create(&handle, context.clone())?;
     start_threads(&handle, &context, input_rx, engine_rx);
     register_shortcut(&handle, &context, &settings);
-    sync_autostart(&handle, settings.autostart);
+    // Only refreshes the path of an entry that exists and is enabled, so a
+    // "disabled" choice made in Task Manager is respected.
+    if settings.onboarded && settings.autostart && handle.autolaunch().is_enabled().unwrap_or(false)
+    {
+        sync_autostart(&handle, true);
+    }
 
     let at_login = std::env::args().any(|a| a == AUTOSTART_FLAG);
     if !settings.onboarded || !at_login {
@@ -115,6 +121,8 @@ fn register_shortcut(app: &AppHandle, context: &Arc<Context>, settings: &Setting
             context,
             crate::controller::UiEvent::Notice(crate::controller::NoticeKind::ShortcutTaken),
         );
+        *context::lock(&context.pending_notice) =
+            Some(crate::controller::NoticeKind::ShortcutTaken);
         show_settings(app);
     }
 }
@@ -131,6 +139,7 @@ pub fn run() {
             Some(vec![AUTOSTART_FLAG]),
         ))
         .manage(commands::MicTest::default())
+        .setup(setup)
         .invoke_handler(tauri::generate_handler![
             commands::get_settings,
             commands::set_settings,
@@ -143,12 +152,14 @@ pub fn run() {
             commands::mic_test_start,
             commands::mic_test_stop,
             commands::app_info,
+            commands::take_notice,
         ])
-        .setup(setup)
         .on_window_event(|window, event| {
             // Closing the settings window keeps the app in the tray.
             if let WindowEvent::CloseRequested { api, .. } = event {
                 api.prevent_close();
+                // The page is not told that it was hidden, so clean up here.
+                commands::on_settings_hidden(window.app_handle());
                 let _ = window.hide();
             }
         })

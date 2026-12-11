@@ -5,6 +5,8 @@ use crate::controller::UiEvent;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
+use windows::Win32::Foundation::HWND;
+use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_HIDE, SW_SHOWNOACTIVATE};
 
 pub const LABEL: &str = "overlay";
 const WIDTH: f64 = 360.0;
@@ -60,6 +62,10 @@ pub fn show_event(app: &AppHandle, context: &Context, event: UiEvent) {
             let _ = app.emit("notice", notice_name(kind));
         }
         other => {
+            if other == UiEvent::Listening {
+                // A new recording replaces an older notice.
+                *lock(&context.notice_until) = None;
+            }
             context.idle.store(
                 matches!(other, UiEvent::Idle | UiEvent::Paused),
                 Ordering::SeqCst,
@@ -72,9 +78,7 @@ pub fn show_event(app: &AppHandle, context: &Context, event: UiEvent) {
         UiEvent::Listening | UiEvent::Transcribing | UiEvent::Notice(_)
     ) {
         place(app);
-        if let Some(window) = app.get_webview_window(LABEL) {
-            let _ = window.show();
-        }
+        set_visible(app, true);
     } else {
         hide_when_done(app, context);
     }
@@ -85,9 +89,19 @@ pub fn hide_when_done(app: &AppHandle, context: &Context) {
     if showing_notice || !context.idle.load(Ordering::SeqCst) {
         return;
     }
-    if let Some(window) = app.get_webview_window(LABEL) {
-        if window.is_visible().unwrap_or(false) {
-            let _ = window.hide();
-        }
-    }
+    set_visible(app, false);
+}
+
+/// Tauri's `show` may activate the window and move focus away from the text
+/// field being dictated into, so Win32 is called with an explicit no-activate.
+fn set_visible(app: &AppHandle, visible: bool) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    let Ok(handle) = window.hwnd() else {
+        return;
+    };
+    let command = if visible { SW_SHOWNOACTIVATE } else { SW_HIDE };
+    // SAFETY: the handle belongs to a window this app keeps alive.
+    let _ = unsafe { ShowWindowAsync(HWND(handle.0), command) };
 }

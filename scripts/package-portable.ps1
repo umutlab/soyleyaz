@@ -19,7 +19,8 @@ try {
     $zip = Join-Path $out "Dikte_${version}_portable_x64.zip"
     Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $zip -Force
     $setup = Join-Path $target "release\bundle\nsis\Dikte_${version}_x64-setup.exe"
-    if (Test-Path $setup) { Copy-Item $setup $out -Force }
+    if (-not (Test-Path $setup)) { throw "installer missing: $setup" }
+    Copy-Item $setup $out -Force
     Write-Host "release files are in $out"
 }
 finally {

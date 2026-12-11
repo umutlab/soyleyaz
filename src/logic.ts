@@ -15,6 +15,8 @@ export function shortcutFrom(e: KeyChord): string | null {
     (isFunctionKey || NAMED_KEYS.includes(e.code) ? e.code : null);
   // Without Ctrl, Alt or Win the shortcut would swallow ordinary typing.
   if (!key || (!isFunctionKey && !e.ctrlKey && !e.altKey && !e.metaKey)) return null;
+  const ctrlOnly = e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey;
+  if (ctrlOnly && ["A", "C", "V", "X", "Z"].includes(key)) return null;
   const modifiers = [
     e.ctrlKey && "Ctrl",
     e.altKey && "Alt",

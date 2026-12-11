@@ -11,6 +11,8 @@ use serde::Serialize;
 pub trait Recorder {
     fn start(&mut self) -> Result<()>;
     fn stop(&mut self) -> Captured;
+    /// The device disappeared while recording.
+    fn lost(&self) -> bool;
 }
 
 pub trait Host {
@@ -40,6 +42,8 @@ pub enum NoticeKind {
     ModelMissing,
     ModelFailed,
     CopiedOnly,
+    NotInserted,
+    GpuUnavailable,
     ShortcutTaken,
     TranscribeFailed,
 }
@@ -71,10 +75,18 @@ impl<R: Recorder, H: Host> Controller<R, H> {
     /// Call periodically; ends a recording that reached the time limit.
     pub fn tick(&mut self, now_ms: u64) {
         if let Phase::Recording { since_ms, .. } = self.machine.phase {
-            if now_ms.saturating_sub(since_ms) >= MAX_RECORDING_MS {
+            if now_ms.saturating_sub(since_ms) >= MAX_RECORDING_MS || self.recorder.lost() {
                 self.handle(Input::TimeLimit, now_ms);
             }
         }
+    }
+
+    pub fn is_recording(&self) -> bool {
+        matches!(self.machine.phase, Phase::Recording { .. })
+    }
+
+    pub fn is_paused(&self) -> bool {
+        self.machine.phase == Phase::Paused
     }
 
     fn apply(&mut self, input: Input, now_ms: u64) {
@@ -147,7 +159,11 @@ pub fn run_job(
     match inject(desktop, &text) {
         Ok(outcome) => {
             report(Input::Injected);
-            let notice = (outcome == Outcome::LeftOnClipboard).then_some(NoticeKind::CopiedOnly);
+            let notice = match outcome {
+                Outcome::Inserted => None,
+                Outcome::LeftOnClipboard => Some(NoticeKind::CopiedOnly),
+                Outcome::Withheld => Some(NoticeKind::NotInserted),
+            };
             (Some(text), notice)
         }
         // The text is still returned so the tray can copy it.

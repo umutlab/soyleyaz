@@ -17,6 +17,7 @@
     "allow-delete-model",
     "allow-mic-test-start",
     "allow-mic-test-stop",
-    "allow-app-info"
+    "allow-app-info",
+    "allow-take-notice"
   ]
 }

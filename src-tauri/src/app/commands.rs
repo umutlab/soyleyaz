@@ -1,16 +1,17 @@
 //! Calls available to the settings window.
 
-use super::context::{lock, Context, EngineMsg};
+use super::context::{lock, notice_name, Context, EngineMsg};
 use super::{runtime, shortcuts, sync_autostart, tray};
 use crate::audio::capture::{list_microphones as microphones, Recording};
-use crate::config::{save_settings, ModelId, Settings};
+use crate::config::{save_settings, valid_shortcut, ModelId, Settings};
 use crate::models::catalog::{spec, vad_spec};
 use crate::models::download::{download, verify};
+use crate::state::Input;
 use serde::Serialize;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 type Shared<'a> = State<'a, Arc<Context>>;
 const SETTINGS_WINDOW: &str = "settings";
@@ -28,20 +29,35 @@ pub fn get_settings(context: Shared) -> Settings {
 #[tauri::command]
 pub fn set_settings(app: AppHandle, context: Shared, settings: Settings) -> Result<(), String> {
     let old = context.settings();
-    if settings.shortcut != old.shortcut {
+    let rebind = settings.shortcut != old.shortcut;
+    if rebind {
+        if !valid_shortcut(&settings.shortcut) {
+            return Err("shortcut-taken".into());
+        }
         shortcuts::unregister(&app, &old.shortcut);
         if shortcuts::register(&app, &context, &settings.shortcut).is_err() {
             let _ = shortcuts::register(&app, &context, &old.shortcut);
             return Err("shortcut-taken".into());
         }
+        // The old key's release may never arrive.
+        let _ = context.inputs.send(Input::KeyUp);
     }
-    save_settings(&context.paths.config_file, &settings).map_err(|_| "save-failed")?;
+    if save_settings(&context.paths.config_file, &settings).is_err() {
+        if rebind {
+            shortcuts::unregister(&app, &settings.shortcut);
+            let _ = shortcuts::register(&app, &context, &old.shortcut);
+        }
+        return Err("save-failed".into());
+    }
     context.replace_settings(settings.clone());
-    if settings.autostart != old.autostart {
+    // Registered only once the user has finished setup or changed the switch.
+    if settings.onboarded && (!old.onboarded || settings.autostart != old.autostart) {
         sync_autostart(&app, settings.autostart);
+    } else if !settings.autostart && old.autostart {
+        sync_autostart(&app, false);
     }
     if settings.ui_language != old.ui_language {
-        let _ = tray::relabel(&app, settings.ui_language);
+        let _ = tray::relabel(&app, &context);
     }
     if settings.model != old.model {
         let _ = context.engine.send(EngineMsg::Reload);
@@ -49,13 +65,34 @@ pub fn set_settings(app: AppHandle, context: Shared, settings: Settings) -> Resu
     Ok(())
 }
 
+/// Closes the microphone and restores the shortcut when the window goes away.
+pub fn on_settings_hidden(app: &AppHandle) {
+    let _ = lock(&app.state::<MicTest>().0).take().map(Recording::stop);
+    if let Some(context) = app.try_state::<Arc<Context>>() {
+        resume_shortcut(app, &context);
+    }
+    let _ = app.emit_to(SETTINGS_WINDOW, "settings-hidden", ());
+}
+
+fn resume_shortcut(app: &AppHandle, context: &Arc<Context>) {
+    let shortcut = context.settings().shortcut;
+    shortcuts::unregister(app, &shortcut);
+    let _ = shortcuts::register(app, context, &shortcut);
+    let _ = context.inputs.send(Input::KeyUp);
+}
+
+#[tauri::command]
+pub fn take_notice(context: Shared) -> Option<String> {
+    lock(&context.pending_notice).take().map(notice_name)
+}
+
 /// Lets the settings window read the keys of the current shortcut while rebinding.
 #[tauri::command]
 pub fn suspend_shortcut(app: AppHandle, context: Shared, suspend: bool) {
-    let shortcut = context.settings().shortcut;
-    shortcuts::unregister(&app, &shortcut);
-    if !suspend {
-        let _ = shortcuts::register(&app, &context, &shortcut);
+    if suspend {
+        shortcuts::unregister(&app, &context.settings().shortcut);
+    } else {
+        resume_shortcut(&app, &context);
     }
 }
 

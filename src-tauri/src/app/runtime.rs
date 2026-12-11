@@ -1,17 +1,20 @@
 //! The controller thread and its connections to the microphone and UI.
 
 use super::context::{Context, EngineMsg};
-use super::{overlay, shortcuts};
+use super::{overlay, shortcuts, tray};
 use crate::audio::capture::{start_recording, Captured, Recording};
 use crate::controller::{Controller, Host, Recorder, UiEvent};
 use crate::state::Input;
 use anyhow::Result;
+use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::{AppHandle, Emitter};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_ESCAPE};
 
 const TICK: Duration = Duration::from_millis(200);
+const RECORDING_TICK: Duration = Duration::from_millis(20);
 const LEVEL_INTERVAL: Duration = Duration::from_millis(50);
 
 /// Starts the microphone and streams its loudness to `target` windows.
@@ -48,6 +51,10 @@ impl Recorder for Mic {
             overlay::LABEL,
         )?);
         Ok(())
+    }
+
+    fn lost(&self) -> bool {
+        self.recording.as_ref().is_some_and(Recording::device_lost)
     }
 
     fn stop(&mut self) -> Captured {
@@ -95,13 +102,37 @@ pub fn run(app: AppHandle, context: Arc<Context>, inputs: Receiver<Input>) {
     let mut controller = Controller::new(mic, host);
     loop {
         let now = || started.elapsed().as_millis() as u64;
-        match inputs.recv_timeout(TICK) {
-            Ok(input) => controller.handle(input, now()),
+        let wait = if controller.is_recording() {
+            RECORDING_TICK
+        } else {
+            TICK
+        };
+        match inputs.recv_timeout(wait) {
+            Ok(input) => {
+                controller.handle(input, now());
+                if input == Input::TogglePause {
+                    context
+                        .paused
+                        .store(controller.is_paused(), Ordering::SeqCst);
+                    // The menu item toggled itself even if the request was ignored.
+                    let _ = tray::relabel(&app, &context);
+                }
+            }
             Err(RecvTimeoutError::Timeout) => {
                 controller.tick(now());
                 overlay::hide_when_done(&app, &context);
             }
             Err(RecvTimeoutError::Disconnected) => break,
         }
+        // With the shortcut's modifiers held, Esc does not match the global
+        // hotkey (Ctrl+Shift+Esc), so the key itself is checked as well.
+        if controller.is_recording() && escape_down() {
+            controller.handle(Input::Cancel, now());
+        }
     }
+}
+
+fn escape_down() -> bool {
+    // SAFETY: takes a plain key code; the high bit means "down".
+    unsafe { GetAsyncKeyState(i32::from(VK_ESCAPE.0)) < 0 }
 }

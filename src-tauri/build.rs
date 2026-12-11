@@ -13,6 +13,7 @@ fn main() {
         "mic_test_start",
         "mic_test_stop",
         "app_info",
+        "take_notice",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to run the Tauri build script");

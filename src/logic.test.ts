@@ -33,6 +33,16 @@ describe("shortcutFrom", () => {
   });
 });
 
+describe("shortcutFrom paste keys", () => {
+  test("rejects keys the app or editors depend on", () => {
+    for (const code of ["KeyA", "KeyC", "KeyV", "KeyX", "KeyZ"])
+      expect(shortcutFrom(keys({ ctrlKey: true, code }))).toBeNull();
+    expect(shortcutFrom(keys({ ctrlKey: true, shiftKey: true, code: "KeyV" }))).toBe(
+      "Ctrl+Shift+V",
+    );
+  });
+});
+
 describe("formatTime", () => {
   test("formats 4 seconds as 0:04", () => {
     expect(formatTime(4)).toBe("0:04");

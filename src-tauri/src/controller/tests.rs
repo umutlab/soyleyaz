@@ -13,6 +13,9 @@ impl Recorder for Mic {
         anyhow::ensure!(!self.fail, "no microphone");
         Ok(())
     }
+    fn lost(&self) -> bool {
+        self.lost
+    }
     fn stop(&mut self) -> Captured {
         Captured {
             pcm: vec![0.5; 10],
@@ -159,6 +162,9 @@ impl Desktop for Screen {
     fn target_is_elevated(&mut self) -> bool {
         self.elevated
     }
+    fn clipboard_version(&mut self) -> u32 {
+        0
+    }
     fn sleep(&mut self, _: Duration) {}
 }
 
@@ -204,4 +210,27 @@ fn elevated_target_reports_copied_only() {
     };
     let (_, _, notice) = job(Says(Ok("Merhaba.")), &mut screen);
     assert_eq!(notice, Some(NoticeKind::CopiedOnly));
+}
+
+#[test]
+fn lost_microphone_ends_a_latched_recording() {
+    let mic = Mic {
+        lost: true,
+        ..Mic::default()
+    };
+    let mut c = controller(mic, App::default());
+    c.handle(Input::KeyDown, 0);
+    c.handle(Input::KeyUp, 100);
+    c.tick(200);
+    assert_eq!(c.host.jobs.len(), 1);
+}
+
+#[test]
+fn reports_recording_and_paused() {
+    let mut c = controller(Mic::default(), App::default());
+    c.handle(Input::KeyDown, 0);
+    assert!(c.is_recording() && !c.is_paused());
+    c.handle(Input::KeyUp, 900);
+    c.handle(Input::TogglePause, 950);
+    assert!(!c.is_recording() && !c.is_paused(), "ignored while busy");
 }

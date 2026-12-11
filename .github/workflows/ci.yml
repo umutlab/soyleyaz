@@ -23,6 +23,7 @@ jobs:
           winget install --id KhronosGroup.VulkanSDK -e --silent --accept-source-agreements --accept-package-agreements
           choco install llvm -y --no-progress
       - run: npm ci
+      - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
       - name: Rust tests
@@ -33,7 +34,8 @@ jobs:
       - name: Installer and portable zip
         run: |
           $env:VULKAN_SDK = (Get-ChildItem C:\VulkanSDK | Sort-Object Name | Select-Object -Last 1).FullName
-          powershell -File scripts/dev.ps1 npx tauri build
+          powershell -File scripts/dev.ps1 npx tauri build -- -- --locked
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -File scripts/package-portable.ps1
       - uses: actions/upload-artifact@v4
         with:

@@ -11,7 +11,8 @@ use std::time::Duration;
 
 const BUFFER_BYTES: usize = 64 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(20);
-const TOTAL_TIMEOUT: Duration = Duration::from_secs(2 * 60 * 60);
+// The blocking client applies this to each read, so a stalled link cannot hang.
+const STALL_TIMEOUT: Duration = Duration::from_secs(30);
 
 pub fn verify(path: &Path, spec: &ModelSpec) -> Result<()> {
     let mut file = File::open(path).with_context(|| format!("missing {}", spec.file))?;
@@ -65,7 +66,7 @@ fn fetch_into(
         // Also refuses a redirect from the pinned HTTPS URL to plain HTTP.
         .https_only(spec.url.starts_with("https://"))
         .connect_timeout(CONNECT_TIMEOUT)
-        .timeout(TOTAL_TIMEOUT)
+        .timeout(STALL_TIMEOUT)
         .build()?;
     let mut response = client.get(spec.url).send()?.error_for_status()?;
     let mut file = File::create(part)?;

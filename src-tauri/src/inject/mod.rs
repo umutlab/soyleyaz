@@ -7,7 +7,7 @@ use std::time::Duration;
 
 const MODIFIER_POLL: Duration = Duration::from_millis(20);
 const MODIFIER_POLLS: u32 = 100; // 2 seconds
-const RESTORE_DELAY: Duration = Duration::from_millis(300);
+const RESTORE_DELAY: Duration = Duration::from_millis(500);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ClipContent {
@@ -26,6 +26,8 @@ pub trait Desktop {
     fn type_text(&mut self, text: &str) -> Result<()>;
     fn modifiers_down(&mut self) -> bool;
     fn target_is_elevated(&mut self) -> bool;
+    /// Changes whenever anyone writes to the clipboard.
+    fn clipboard_version(&mut self) -> u32;
     fn sleep(&mut self, duration: Duration);
 }
 
@@ -33,6 +35,8 @@ pub trait Desktop {
 pub enum Outcome {
     Inserted,
     LeftOnClipboard,
+    /// Not inserted, and the clipboard holds something that must not be replaced.
+    Withheld,
 }
 
 pub fn inject(desktop: &mut impl Desktop, text: &str) -> Result<Outcome> {
@@ -42,6 +46,9 @@ pub fn inject(desktop: &mut impl Desktop, text: &str) -> Result<Outcome> {
     // Windows silently drops input sent to a window running as administrator,
     // and a held Ctrl/Shift would turn Ctrl+V into another shortcut.
     if desktop.target_is_elevated() || !wait_for_modifiers(desktop) {
+        if desktop.clipboard()? == ClipContent::Other {
+            return Ok(Outcome::Withheld);
+        }
         desktop.set_clipboard_private(text)?;
         return Ok(Outcome::LeftOnClipboard);
     }
@@ -74,7 +81,12 @@ fn paste_and_restore(
         return Ok(Outcome::LeftOnClipboard);
     }
     // The target reads the clipboard asynchronously.
+    let ours = desktop.clipboard_version();
     desktop.sleep(RESTORE_DELAY);
+    // Something copied meanwhile is newer than what we saved.
+    if desktop.clipboard_version() != ours {
+        return Ok(Outcome::Inserted);
+    }
     // The text is already inserted; a failed restore must not report failure.
     let _ = match previous {
         ClipContent::Text(old) => desktop.set_clipboard_private(&old),

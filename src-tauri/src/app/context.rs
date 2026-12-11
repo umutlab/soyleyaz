@@ -28,6 +28,9 @@ pub struct Context {
     /// The overlay stays up until then to show a notice.
     pub notice_until: Mutex<Option<Instant>>,
     pub idle: AtomicBool,
+    pub paused: AtomicBool,
+    /// A notice raised before the windows were listening.
+    pub pending_notice: Mutex<Option<NoticeKind>>,
 }
 
 /// Every guarded value stays valid if a holder panics, so poisoning is ignored.

@@ -30,6 +30,7 @@ export const api = {
   cancelDownload: () => invoke<void>("cancel_download"),
   deleteModel: (id: ModelId) => invoke<void>("delete_model", { id }),
   micTestStart: () => invoke<void>("mic_test_start"),
+  takeNotice: () => invoke<string | null>("take_notice"),
   micTestStop: () => invoke<void>("mic_test_stop"),
   appInfo: () => invoke<{ version: string; portable: boolean }>("app_info"),
 };

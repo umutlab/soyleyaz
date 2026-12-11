@@ -183,6 +183,13 @@ async function bindEvents() {
     await refreshModels();
   });
   await listen<string>("notice", ({ payload }) => showError(payload));
+  // The window was closed: the backend already stopped the microphone.
+  await listen("settings-hidden", () => {
+    testingMic = false;
+    capturing = false;
+    byId<HTMLProgressElement>("mic-level").value = 0;
+    render();
+  });
 }
 
 async function start() {
@@ -192,6 +199,8 @@ async function start() {
   bindControls();
   const info = await api.appInfo();
   await refreshModels();
+  const pending = await api.takeNotice();
+  if (pending) showError(pending);
   const edition = info.portable ? ` · ${tr("portable")}` : "";
   byId("app-info").textContent = `${tr("version")} ${info.version}${edition}`;
 }

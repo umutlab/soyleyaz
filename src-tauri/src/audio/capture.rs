@@ -150,6 +150,10 @@ where
 }
 
 impl Recording {
+    pub fn device_lost(&self) -> bool {
+        self.shared.lost.load(Ordering::SeqCst)
+    }
+
     pub fn stop(self) -> Captured {
         let _ = self.stop.send(());
         // A panicked audio thread still leaves the samples captured so far.

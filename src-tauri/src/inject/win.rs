@@ -4,9 +4,13 @@ use super::{ClipContent, Desktop};
 use anyhow::{ensure, Context, Result};
 use arboard::{Clipboard, SetExtWindows};
 use std::time::Duration;
+use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
 use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
-use windows::Win32::System::DataExchange::{CloseClipboard, EnumClipboardFormats, OpenClipboard};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, EnumClipboardFormats, GetClipboardSequenceNumber, OpenClipboard,
+    RegisterClipboardFormatW,
+};
 use windows::Win32::System::Threading::{
     GetCurrentProcess, OpenProcess, OpenProcessToken, PROCESS_QUERY_LIMITED_INFORMATION,
 };
@@ -19,6 +23,24 @@ use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThre
 
 // CF_TEXT, CF_OEMTEXT, CF_UNICODETEXT, CF_LOCALE
 const PLAIN_TEXT_FORMATS: [u32; 4] = [1, 7, 13, 16];
+
+/// Formats arboard adds to keep text out of history and cloud sync.
+const PRIVACY_FORMATS: [PCWSTR; 2] = [
+    w!("CanIncludeInClipboardHistory"),
+    w!("CanUploadToCloudClipboard"),
+];
+
+fn privacy_format_ids() -> [u32; 2] {
+    // SAFETY: both names are static NUL-terminated strings.
+    PRIVACY_FORMATS.map(|name| unsafe { RegisterClipboardFormatW(name) })
+}
+
+/// Whether restoring only the text would lose nothing.
+fn is_plain_text(formats: &[u32], private_ids: &[u32]) -> bool {
+    formats
+        .iter()
+        .all(|f| PLAIN_TEXT_FORMATS.contains(f) || private_ids.contains(f))
+}
 
 #[derive(Default)]
 pub struct WinDesktop;
@@ -111,7 +133,7 @@ impl Desktop for WinDesktop {
         if formats.is_empty() {
             return Ok(ClipContent::Empty);
         }
-        if formats.iter().any(|f| !PLAIN_TEXT_FORMATS.contains(f)) {
+        if !is_plain_text(&formats, &privacy_format_ids()) {
             return Ok(ClipContent::Other);
         }
         Ok(ClipContent::Text(open_clipboard()?.get_text()?))
@@ -167,7 +189,24 @@ impl Desktop for WinDesktop {
         foreground_is_elevated()
     }
 
+    fn clipboard_version(&mut self) -> u32 {
+        // SAFETY: takes no arguments and only reads a counter.
+        unsafe { GetClipboardSequenceNumber() }
+    }
+
     fn sleep(&mut self, duration: Duration) {
         std::thread::sleep(duration);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn our_history_markers_still_count_as_plain_text() {
+        let ours = [50_000, 50_001];
+        assert!(is_plain_text(&[13, 50_000, 16, 50_001, 1], &ours));
+        assert!(!is_plain_text(&[13, 8], &ours), "a bitmap is not text");
     }
 }

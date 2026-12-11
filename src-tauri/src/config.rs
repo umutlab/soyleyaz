@@ -69,16 +69,62 @@ impl Default for Settings {
     }
 }
 
+/// Needs Ctrl, Alt or Win (unless a function key) so typing is never swallowed,
+/// and must not be a key the app or editors depend on.
+pub fn valid_shortcut(shortcut: &str) -> bool {
+    let parts: Vec<String> = shortcut
+        .split('+')
+        .map(|p| p.to_ascii_lowercase())
+        .collect();
+    let Some((key, modifiers)) = parts.split_last() else {
+        return false;
+    };
+    let strong = |m: &String| matches!(m.as_str(), "ctrl" | "control" | "alt" | "super");
+    let known = |m: &String| strong(m) || m == "shift";
+    let function_key = key
+        .strip_prefix('f')
+        .and_then(|n| n.parse::<u8>().ok())
+        .is_some_and(|n| (1..=24).contains(&n));
+    let named = ["space", "insert", "home", "end", "pageup", "pagedown"];
+    let character = key.len() == 1 && key.chars().all(|c| c.is_ascii_alphanumeric());
+    if !modifiers.iter().all(known) || !(function_key || character || named.contains(&key.as_str()))
+    {
+        return false;
+    }
+    let ctrl_only = matches!(modifiers, [m] if m == "ctrl" || m == "control");
+    if ctrl_only && ["a", "c", "v", "x", "z"].contains(&key.as_str()) {
+        return false;
+    }
+    function_key || modifiers.iter().any(strong)
+}
+
+/// A portable copy on a borrowed PC must not register itself without being asked.
+pub fn first_run_aware(path: &Path, portable: bool) -> Settings {
+    let first_run = !path.exists();
+    let settings = load_settings(path);
+    Settings {
+        autostart: settings.autostart && !(portable && first_run),
+        ..settings
+    }
+}
+
 /// Never fails: a missing file gives defaults, a corrupt one is kept as `.bak`.
 pub fn load_settings(path: &Path) -> Settings {
     let Ok(bytes) = std::fs::read(path) else {
         return Settings::default();
     };
-    serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+    let settings: Settings = serde_json::from_slice(&bytes).unwrap_or_else(|_| {
         // Best effort: the defaults still work if the backup cannot be written.
         let _ = std::fs::rename(path, path.with_extension("json.bak"));
         Settings::default()
-    })
+    });
+    if valid_shortcut(&settings.shortcut) {
+        return settings;
+    }
+    Settings {
+        shortcut: DEFAULT_SHORTCUT.into(),
+        ..settings
+    }
 }
 
 /// Writes to a temporary file first so a crash cannot truncate the settings.
@@ -142,5 +188,42 @@ mod tests {
         save_settings(&path, &s).unwrap();
         save_settings(&path, &s).unwrap(); // overwriting must work on Windows
         assert_eq!(load_settings(&path), s);
+    }
+    #[test]
+    fn shortcuts_that_would_break_typing_or_pasting_are_rejected() {
+        for bad in [
+            "Space",
+            "A",
+            "Shift+A",
+            "Escape",
+            "Ctrl+Escape",
+            "Ctrl+V",
+            "ctrl+c",
+            "Control+X",
+            "Ctrl+Z",
+            "Ctrl+A",
+            "Ctrl+Shift",
+            "",
+        ] {
+            assert!(!valid_shortcut(bad), "{bad}");
+        }
+        for good in [DEFAULT_SHORTCUT, "Alt+D", "F9", "Super+1", "Ctrl+Shift+V"] {
+            assert!(valid_shortcut(good), "{good}");
+        }
+    }
+
+    #[test]
+    fn unusable_saved_shortcut_falls_back_to_default() {
+        let (_d, path) = file(Some(r#"{"shortcut":"Space"}"#));
+        assert_eq!(load_settings(&path).shortcut, DEFAULT_SHORTCUT);
+    }
+
+    #[test]
+    fn portable_first_run_does_not_start_with_windows() {
+        let (_d, path) = file(None);
+        assert!(!first_run_aware(&path, true).autostart);
+        assert!(first_run_aware(&path, false).autostart);
+        save_settings(&path, &Settings::default()).unwrap();
+        assert!(first_run_aware(&path, true).autostart);
     }
 }

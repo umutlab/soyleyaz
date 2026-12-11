@@ -7,6 +7,8 @@ struct Fake {
     modifier_polls_left: u32,
     elevated: bool,
     paste_fails: bool,
+    copied_while_waiting: bool,
+    version: u32,
 }
 
 impl Desktop for Fake {
@@ -40,7 +42,14 @@ impl Desktop for Fake {
     fn target_is_elevated(&mut self) -> bool {
         self.elevated
     }
-    fn sleep(&mut self, _: Duration) {}
+    fn clipboard_version(&mut self) -> u32 {
+        self.version
+    }
+    fn sleep(&mut self, _: Duration) {
+        if self.copied_while_waiting {
+            self.version += 1;
+        }
+    }
 }
 
 fn with_clip(clip: ClipContent) -> Fake {
@@ -115,4 +124,20 @@ fn paste_error_keeps_text_on_clipboard() {
     d.paste_fails = true;
     assert_eq!(inject(&mut d, "new").unwrap(), Outcome::LeftOnClipboard);
     assert_eq!(d.clip, Some(ClipContent::Text("new".into())));
+}
+
+#[test]
+fn non_text_clipboard_survives_copy_only_paths() {
+    let mut d = with_clip(ClipContent::Other);
+    d.elevated = true;
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::Withheld);
+    assert!(d.log.is_empty());
+}
+
+#[test]
+fn something_copied_during_the_paste_is_not_overwritten() {
+    let mut d = with_clip(ClipContent::Text("old".into()));
+    d.copied_while_waiting = true;
+    inject(&mut d, "new").unwrap();
+    assert_eq!(d.log, ["set new", "paste"]);
 }

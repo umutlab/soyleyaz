@@ -4,6 +4,8 @@ use super::context::{lock, Context};
 use super::show_settings;
 use crate::config::UiLanguage;
 use crate::state::Input;
+use arboard::SetExtWindows;
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -61,9 +63,12 @@ pub fn create(app: &AppHandle, context: Arc<Context>) -> tauri::Result<()> {
 }
 
 /// Redraws the menu in the chosen language.
-pub fn relabel(app: &AppHandle, language: UiLanguage) -> tauri::Result<()> {
+/// Also keeps the pause check mark equal to the real state.
+pub fn relabel(app: &AppHandle, context: &Context) -> tauri::Result<()> {
     if let Some(tray) = app.tray_by_id(ID) {
-        tray.set_menu(Some(menu(app, language, false)?))?;
+        let paused = context.paused.load(Ordering::SeqCst);
+        let language = context.settings().ui_language;
+        tray.set_menu(Some(menu(app, language, paused)?))?;
     }
     Ok(())
 }
@@ -74,6 +79,7 @@ fn copy_last(context: &Context) {
     };
     // The user asked for this copy, so it may enter clipboard history.
     if let Ok(mut clipboard) = arboard::Clipboard::new() {
-        let _ = clipboard.set_text(text);
+        // It may stay in local history but must not be synced off this PC.
+        let _ = clipboard.set().exclude_from_cloud().text(text);
     }
 }

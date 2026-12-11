@@ -9,6 +9,9 @@ use crate::models::download::verify;
 use crate::state::Input;
 use crate::transcribe::{load_with_fallback, WhisperEngine};
 use anyhow::Result;
+use std::fs::{File, OpenOptions};
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::Duration;
@@ -16,22 +19,36 @@ use tauri::AppHandle;
 
 const UNLOAD_AFTER: Duration = Duration::from_secs(5 * 60);
 
-fn load(context: &Context) -> Result<WhisperEngine> {
+/// Blocks writers while the file is verified and then parsed by native code.
+fn hold(path: &Path) -> std::io::Result<File> {
+    const FILE_SHARE_READ: u32 = 1;
+    OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(path)
+}
+
+fn load(app: &AppHandle, context: &Context) -> Result<WhisperEngine> {
     let model = spec(context.settings().model);
     let vad = vad_spec();
     let model_path = context.paths.models_dir.join(model.file);
     let vad_path = context.paths.models_dir.join(vad.file);
+    let _held = (hold(&model_path)?, hold(&vad_path)?);
     // A damaged or swapped file must never reach the native parser.
     verify(&model_path, model)?;
     verify(&vad_path, vad)?;
-    Ok(load_with_fallback(&model_path, &vad_path)?.0)
+    let (engine, gpu) = load_with_fallback(&model_path, &vad_path)?;
+    if !gpu {
+        overlay::show_event(app, context, UiEvent::Notice(NoticeKind::GpuUnavailable));
+    }
+    Ok(engine)
 }
 
 fn load_or_notify(app: &AppHandle, context: &Context) -> Option<WhisperEngine> {
     if !context.model_ready() {
         return None;
     }
-    load(context)
+    load(app, context)
         .map_err(|_| overlay::show_event(app, context, UiEvent::Notice(NoticeKind::ModelFailed)))
         .ok()
 }
@@ -51,6 +68,7 @@ pub fn run(app: AppHandle, context: Arc<Context>, messages: Receiver<EngineMsg>)
                     engine = load_or_notify(&app, &context);
                 }
                 let Some(ready) = engine.as_mut() else {
+                    overlay::show_event(&app, &context, UiEvent::Notice(NoticeKind::ModelMissing));
                     let _ = context.inputs.send(Input::Failed);
                     continue;
                 };
