@@ -167,6 +167,7 @@ name = "dikte"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "audioadapter-buffers",
  "cpal",
  "rubato",
  "serde",
