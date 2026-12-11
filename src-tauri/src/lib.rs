@@ -1,4 +1,5 @@
 pub mod audio;
 pub mod config;
+pub mod models;
 pub mod paths;
 pub mod state;
