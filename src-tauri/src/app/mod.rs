@@ -1,5 +1,6 @@
 //! Wires the core into a Tauri tray application.
 
+mod autostart;
 mod commands;
 mod context;
 mod engine;
@@ -17,25 +18,9 @@ use std::sync::atomic::AtomicBool;
 use std::sync::mpsc::channel;
 use std::sync::{Arc, Mutex, RwLock};
 use tauri::{App, AppHandle, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
-use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
-
-const AUTOSTART_FLAG: &str = "--autostart";
 
 fn webview_dir(context: &Context) -> PathBuf {
     context.paths.models_dir.with_file_name("webview")
-}
-
-fn sync_autostart(app: &AppHandle, enabled: bool) {
-    // A development build must not register itself to run at login.
-    if cfg!(debug_assertions) {
-        return;
-    }
-    // Failing to register must not stop the app.
-    let _ = if enabled {
-        app.autolaunch().enable()
-    } else {
-        app.autolaunch().disable()
-    };
 }
 
 fn show_settings(app: &AppHandle) {
@@ -92,12 +77,11 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     register_shortcut(&handle, &context, &settings);
     // Only refreshes the path of an entry that exists and is enabled, so a
     // "disabled" choice made in Task Manager is respected.
-    if settings.onboarded && settings.autostart && handle.autolaunch().is_enabled().unwrap_or(false)
-    {
-        sync_autostart(&handle, true);
+    if settings.onboarded && settings.autostart && autostart::is_enabled(&handle) {
+        autostart::sync(&handle, true);
     }
 
-    let at_login = std::env::args().any(|a| a == AUTOSTART_FLAG);
+    let at_login = std::env::args().any(|a| a == autostart::FLAG);
     if !settings.onboarded || !at_login {
         show_settings(&handle);
     }
@@ -137,10 +121,6 @@ pub fn run() {
             show_settings(app)
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_autostart::init(
-            MacosLauncher::LaunchAgent,
-            Some(vec![AUTOSTART_FLAG]),
-        ))
         .manage(commands::MicTest::default())
         .setup(setup)
         .invoke_handler(tauri::generate_handler![

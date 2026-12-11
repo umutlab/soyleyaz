@@ -1,7 +1,7 @@
 //! Calls available to the settings window.
 
 use super::context::{lock, notice_name, Context, EngineMsg};
-use super::{runtime, shortcuts, sync_autostart, tray, updates};
+use super::{autostart, runtime, shortcuts, tray, updates};
 use crate::audio::capture::{list_microphones as microphones, Recording};
 use crate::config::{save_settings, valid_shortcut, ModelId, Settings, MAX_DICTIONARY_BYTES};
 use crate::history::Entry;
@@ -57,9 +57,9 @@ pub fn set_settings(app: AppHandle, context: Shared, settings: Settings) -> Resu
     context.replace_settings(settings.clone());
     // Registered only once the user has finished setup or changed the switch.
     if settings.onboarded && (!old.onboarded || settings.autostart != old.autostart) {
-        sync_autostart(&app, settings.autostart);
+        autostart::sync(&app, settings.autostart);
     } else if !settings.autostart && old.autostart {
-        sync_autostart(&app, false);
+        autostart::sync(&app, false);
     }
     if settings.ui_language != old.ui_language {
         let _ = tray::relabel(&app, &context);

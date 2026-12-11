@@ -15,10 +15,10 @@ jobs:
       DIKTE_REPO: ${{ github.repository }}
       DIKTE_REPO_ID: ${{ github.repository_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -29,6 +29,11 @@ jobs:
       - run: npm ci
       - run: npm audit --audit-level=high
       - run: npm test
+      - name: Audit Rust dependencies
+        run: |
+          cargo install cargo-audit --locked
+          cd src-tauri
+          cargo audit
       - run: npm run build
       - name: Rust tests
         run: |
@@ -48,7 +53,14 @@ jobs:
           powershell -File scripts/dev.ps1 npx tauri build -- -- --locked
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           powershell -File scripts/package-portable.ps1
-      - uses: actions/upload-artifact@v4
+      - name: Checksums
+        run: |
+          Get-ChildItem release -File | Get-FileHash -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path $_.Path -Leaf)" } |
+            Set-Content release/SHA256SUMS.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        # Only builds of this repository's own main branch are release material.
+        if: github.event_name == 'push'
         with:
           name: soyleyaz-windows-x64
           path: release/

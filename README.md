@@ -39,8 +39,10 @@ Download a model from the settings window before dictating.
 Audio is kept in memory only and never written to disk. The only network access is
 the model download from Hugging Face, over HTTPS and checked against a pinned SHA-256, and
 a daily request to GitHub for the latest release number and notes (can be turned off).
-Updates are never downloaded or run automatically. A local build checks for updates only
-when `DIKTE_REPO=owner/name` and `DIKTE_REPO_ID` (the repository's numeric id) are set at build time.
+On a PC without WebView2 the installer also downloads it from Microsoft.
+Updates are never downloaded or run automatically. A fork should set its own `DIKTE_REPO` and
+`DIKTE_REPO_ID` (the repository's numeric id) in `src-tauri/.cargo/config.toml`.
+Releases carry `SHA256SUMS.txt` to check downloads against.
 
 ## Limits
 

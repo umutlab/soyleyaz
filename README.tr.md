@@ -39,8 +39,10 @@ Dikte etmeden önce ayarlar penceresinden bir model indir.
 Ses yalnızca bellekte tutulur, diske yazılmaz. Tek internet erişimi Hugging Face'ten
 model indirme (HTTPS, sabit SHA-256 ile doğrulanır) ve en son sürüm numarasıyla notları için
 günde bir GitHub'a yapılan istektir (kapatılabilir). Güncelleme kendiliğinden indirilmez ya da
-çalıştırılmaz. Yerel derleme, güncellemeyi yalnızca derlerken `DIKTE_REPO=sahip/ad` ve `DIKTE_REPO_ID` (deponun sayısal kimliği)
-verilirse denetler.
+çalıştırılmaz. WebView2 bulunmayan bir bilgisayarda kurulum programı onu da Microsoft'tan
+indirir. Depoyu çatallayan, `src-tauri/.cargo/config.toml` içindeki `DIKTE_REPO` ve `DIKTE_REPO_ID`
+(deponun sayısal kimliği) değerlerini kendine göre değiştirmelidir. Sürümlerdeki `SHA256SUMS.txt`
+ile indirilen dosyalar doğrulanabilir.
 
 ## Sınırlar
 

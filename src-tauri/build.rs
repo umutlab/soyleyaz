@@ -1,4 +1,8 @@
 fn main() {
+    // The DLLs the app is linked against are taken from System32 only, so one
+    // planted next to a portable copy (say, in Downloads) is not loaded.
+    println!("cargo:rustc-link-arg-bins=/DEPENDENTLOADFLAG:0x800");
+
     // Declaring the commands makes each one need an explicit capability grant,
     // so only the settings window can call them.
     let manifest = tauri_build::AppManifest::new().commands(&[
