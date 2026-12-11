@@ -1,0 +1,12 @@
+[package]
+name = "dikte"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Offline push-to-talk dictation for Windows"
+
+[lib]
+name = "dikte_lib"
+path = "src/lib.rs"
+
+[dependencies]
