@@ -50,5 +50,5 @@ jobs:
           powershell -File scripts/package-portable.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: dikte-windows-x64
+          name: soyleyaz-windows-x64
           path: release/

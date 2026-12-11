@@ -1,9 +1,11 @@
-# Dikte
+# Söyleyaz
 
 Windows için internetsiz çalışan dikte uygulaması. Kısayolu basılı tut, konuş;
 söylediklerin noktalamasıyla birlikte o an açık olan pencereye yazılsın.
 
 [English](README.md)
+
+<p align="center"><img src="docs/screenshot.png" alt="Söyleyaz ayar penceresi" width="600"></p>
 
 ## Özellikler
 
@@ -26,8 +28,8 @@ RTX 3050 ile büyük modelde 10 saniyelik kayıt yaklaşık 1 saniyede yazıya �
 
 ## Kurulum
 
-- **Setup:** `Dikte_<sürüm>_x64-setup.exe` dosyasını çalıştır. Yönetici yetkisi gerekmez.
-- **Portable:** zip'i aç, `dikte.exe` dosyasını çalıştır. Ayarlar ve modeller `data` klasöründe kalır.
+- **Setup:** `Soyleyaz_<sürüm>_x64-setup.exe` dosyasını çalıştır. Yönetici yetkisi gerekmez.
+- **Portable:** zip'i aç, `Soyleyaz.exe` dosyasını çalıştır. Ayarlar ve modeller `data` klasöründe kalır.
 
 Dosyalar imzalı olmadığı için Windows SmartScreen ilk açılışta uyarabilir.
 Dikte etmeden önce ayarlar penceresinden bir model indir.

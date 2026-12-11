@@ -130,7 +130,7 @@ fn get(url: &str) -> Result<Option<Vec<u8>>> {
         .https_only(url.starts_with("https://"))
         .timeout(TIMEOUT)
         // GitHub rejects requests without one. It says nothing about the user.
-        .user_agent("Dikte")
+        .user_agent("Soyleyaz")
         .build()?
         .get(url)
         .header("Accept", "application/vnd.github+json")

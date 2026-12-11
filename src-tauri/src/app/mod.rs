@@ -49,7 +49,7 @@ fn show_settings(app: &AppHandle) {
 fn create_settings_window(app: &AppHandle, context: &Context) -> tauri::Result<()> {
     let mut builder =
         WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
-            .title("Dikte")
+            .title("Söyleyaz")
             .inner_size(760.0, 580.0)
             .min_inner_size(620.0, 480.0)
             .visible(false);
@@ -180,5 +180,5 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("failed to start Dikte");
+        .expect("failed to start Söyleyaz");
 }

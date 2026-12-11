@@ -1,3 +1,9 @@
 # Link the C/C++ runtime statically so a clean Windows needs no redistributable.
 [target.x86_64-pc-windows-msvc]
 rustflags = ["-C", "target-feature=+crt-static"]
+
+# Where the app looks for newer releases. The id stays the same even if the
+# name is given up and taken by somebody else. CI overrides both.
+[env]
+DIKTE_REPO = "umutlab/soyleyaz"
+DIKTE_REPO_ID = "1492746581"

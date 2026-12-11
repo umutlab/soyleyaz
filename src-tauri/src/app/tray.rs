@@ -33,7 +33,7 @@ fn menu(app: &AppHandle, language: UiLanguage, paused: bool) -> tauri::Result<Me
 pub fn create(app: &AppHandle, context: Arc<Context>) -> tauri::Result<()> {
     let language = context.settings().ui_language;
     let mut builder = TrayIconBuilder::with_id(ID)
-        .tooltip("Dikte")
+        .tooltip("Söyleyaz")
         .menu(&menu(app, language, false)?)
         .show_menu_on_left_click(false)
         .on_menu_event(move |app, event| match event.id.as_ref() {

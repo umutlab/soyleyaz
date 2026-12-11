@@ -1,9 +1,11 @@
-# Dikte
+# Söyleyaz
 
 Offline push-to-talk dictation for Windows. Hold a shortcut, speak, and the text,
 punctuation included, appears in whatever window has focus.
 
 [Türkçe](README.tr.md)
+
+<p align="center"><img src="docs/screenshot.png" alt="Söyleyaz settings window" width="600"></p>
 
 ## Features
 
@@ -26,8 +28,8 @@ On an RTX 3050 a 10 second recording is transcribed in about 1 second with the l
 
 ## Install
 
-- **Installer:** run `Dikte_<version>_x64-setup.exe`. No administrator rights needed.
-- **Portable:** unzip and run `dikte.exe`. Settings and models stay in the `data` folder.
+- **Installer:** run `Soyleyaz_<version>_x64-setup.exe`. No administrator rights needed.
+- **Portable:** unzip and run `Soyleyaz.exe`. Settings and models stay in the `data` folder.
 
 The files are not code signed, so Windows SmartScreen may warn on first run.
 Download a model from the settings window before dictating.

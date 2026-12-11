@@ -15,7 +15,7 @@ const BOTTOM_MARGIN: f64 = 72.0;
 
 pub fn create(app: &AppHandle, context: &Context) -> tauri::Result<()> {
     let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
-        .title("Dikte")
+        .title("Söyleyaz")
         .inner_size(WIDTH, HEIGHT)
         .decorations(false)
         .transparent(true)
