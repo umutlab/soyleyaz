@@ -18,6 +18,9 @@
     "allow-mic-test-start",
     "allow-mic-test-stop",
     "allow-app-info",
-    "allow-take-notice"
+    "allow-take-notice",
+    "allow-get-history",
+    "allow-copy-history",
+    "allow-clear-history"
   ]
 }

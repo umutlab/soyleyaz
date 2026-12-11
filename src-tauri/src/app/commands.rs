@@ -3,7 +3,10 @@
 use super::context::{lock, notice_name, Context, EngineMsg};
 use super::{runtime, shortcuts, sync_autostart, tray};
 use crate::audio::capture::{list_microphones as microphones, Recording};
-use crate::config::{save_settings, valid_shortcut, ModelId, Settings};
+use crate::config::{
+    save_settings, valid_shortcut, ModelId, Settings, MAX_DICTIONARY_BYTES,
+};
+use crate::history::Entry;
 use crate::models::catalog::{spec, vad_spec};
 use crate::models::download::{download, verify};
 use crate::state::Input;
@@ -28,6 +31,9 @@ pub fn get_settings(context: Shared) -> Settings {
 /// Returns an error code the UI translates. Nothing changes if the shortcut fails.
 #[tauri::command]
 pub fn set_settings(app: AppHandle, context: Shared, settings: Settings) -> Result<(), String> {
+    if settings.dictionary.len() > MAX_DICTIONARY_BYTES {
+        return Err("dictionary-too-long".into());
+    }
     let old = context.settings();
     let rebind = settings.shortcut != old.shortcut;
     if rebind {
@@ -79,6 +85,23 @@ fn resume_shortcut(app: &AppHandle, context: &Arc<Context>) {
     shortcuts::unregister(app, &shortcut);
     let _ = shortcuts::register(app, context, &shortcut);
     let _ = context.inputs.send(Input::KeyUp);
+}
+
+#[tauri::command]
+pub fn get_history(context: Shared) -> Vec<Entry> {
+    lock(&context.history).entries()
+}
+
+#[tauri::command]
+pub fn copy_history(context: Shared, id: u64) -> Result<(), String> {
+    let text = lock(&context.history).get(id).map(str::to_owned);
+    let text = text.ok_or("copy-failed")?;
+    tray::copy(&text).map_err(|_| "copy-failed".into())
+}
+
+#[tauri::command]
+pub fn clear_history(context: Shared) {
+    lock(&context.history).clear();
 }
 
 #[tauri::command]

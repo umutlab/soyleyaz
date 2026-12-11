@@ -12,6 +12,13 @@ export interface Settings {
   microphone: string | null;
   unload_when_idle: boolean;
   onboarded: boolean;
+  dictionary: string;
+  sounds: boolean;
+}
+
+export interface HistoryEntry {
+  id: number;
+  text: string;
 }
 
 export interface ModelStatus {
@@ -30,6 +37,9 @@ export const api = {
   cancelDownload: () => invoke<void>("cancel_download"),
   deleteModel: (id: ModelId) => invoke<void>("delete_model", { id }),
   micTestStart: () => invoke<void>("mic_test_start"),
+  getHistory: () => invoke<HistoryEntry[]>("get_history"),
+  copyHistory: (id: number) => invoke<void>("copy_history", { id }),
+  clearHistory: () => invoke<void>("clear_history"),
   takeNotice: () => invoke<string | null>("take_notice"),
   micTestStop: () => invoke<void>("mic_test_stop"),
   appInfo: () => invoke<{ version: string; portable: boolean }>("app_info"),

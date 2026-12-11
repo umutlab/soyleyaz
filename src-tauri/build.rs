@@ -14,6 +14,9 @@ fn main() {
         "mic_test_stop",
         "app_info",
         "take_notice",
+        "get_history",
+        "copy_history",
+        "clear_history",
     ]);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))
         .expect("failed to run the Tauri build script");

@@ -56,9 +56,24 @@
         <p class="hint" data-i18n="shortcutHelp"></p>
       </section>
 
+      <section aria-labelledby="dictionary-title">
+        <h2 id="dictionary-title" data-i18n="dictionary"></h2>
+        <p class="hint" id="dictionary-help" data-i18n="dictionaryHelp"></p>
+        <textarea id="dictionary" rows="4" maxlength="2000" spellcheck="false" aria-labelledby="dictionary-title" aria-describedby="dictionary-help"></textarea>
+      </section>
+
+      <section aria-labelledby="history-title">
+        <h2 id="history-title" data-i18n="history"></h2>
+        <p class="hint" data-i18n="historyHelp"></p>
+        <ul id="history-list"></ul>
+        <p class="hint" id="history-empty" data-i18n="historyEmpty"></p>
+        <button id="history-clear" type="button" data-i18n="historyClear"></button>
+      </section>
+
       <section aria-labelledby="general-title">
         <h2 id="general-title" data-i18n="general"></h2>
         <label class="row"><span data-i18n="autostart"></span><input type="checkbox" id="autostart" /></label>
+        <label class="row"><span data-i18n="sounds"></span><input type="checkbox" id="sounds" /></label>
         <label class="row">
           <span data-i18n="dictationLanguage"></span>
           <select id="language">

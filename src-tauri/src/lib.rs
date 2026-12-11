@@ -1,9 +1,12 @@
 pub mod app;
 pub mod audio;
 pub mod config;
+pub mod history;
 pub mod controller;
 pub mod inject;
 pub mod models;
 pub mod paths;
+pub mod sound;
 pub mod state;
 pub mod transcribe;
+pub mod vocabulary;

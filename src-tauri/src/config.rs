@@ -51,7 +51,13 @@ pub struct Settings {
     pub microphone: Option<String>,
     pub unload_when_idle: bool,
     pub onboarded: bool,
+    /// The user's own words, one per line.
+    pub dictionary: String,
+    pub sounds: bool,
 }
+
+/// Far more than the speech model can use; stops a runaway settings file.
+pub const MAX_DICTIONARY_BYTES: usize = 8_000;
 
 impl Default for Settings {
     fn default() -> Self {
@@ -65,6 +71,8 @@ impl Default for Settings {
             microphone: None,
             unload_when_idle: false,
             onboarded: false,
+            dictionary: String::new(),
+            sounds: true,
         }
     }
 }

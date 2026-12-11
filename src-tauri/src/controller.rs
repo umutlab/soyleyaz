@@ -145,9 +145,10 @@ pub fn run_job(
     desktop: &mut impl Desktop,
     pcm: &[f32],
     language: Language,
+    hint: Option<&str>,
     mut report: impl FnMut(Input),
 ) -> (Option<String>, Option<NoticeKind>) {
-    let Ok(text) = transcriber.transcribe(pcm, language) else {
+    let Ok(text) = transcriber.transcribe(pcm, language, hint) else {
         report(Input::Failed);
         return (None, Some(NoticeKind::TranscribeFailed));
     };

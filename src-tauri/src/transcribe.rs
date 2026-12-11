@@ -11,7 +11,13 @@ use whisper_rs::{
 };
 
 pub trait Transcriber: Send {
-    fn transcribe(&mut self, pcm: &[f32], language: Language) -> Result<String>;
+    /// `hint` lists words the speaker is likely to use.
+    fn transcribe(
+        &mut self,
+        pcm: &[f32],
+        language: Language,
+        hint: Option<&str>,
+    ) -> Result<String>;
 }
 
 /// Whisper invents text for very short clips.
@@ -82,12 +88,22 @@ pub fn load_with_fallback(model: &Path, vad: &Path) -> Result<(WhisperEngine, bo
 }
 
 impl Transcriber for WhisperEngine {
-    fn transcribe(&mut self, pcm: &[f32], language: Language) -> Result<String> {
+    fn transcribe(
+        &mut self,
+        pcm: &[f32],
+        language: Language,
+        hint: Option<&str>,
+    ) -> Result<String> {
         let _native = native_lock();
         if pcm.len() < MIN_SAMPLES || !self.has_speech(pcm)? {
             return Ok(String::new());
         }
-        let params = full_params(language);
+        let mut params = full_params(language);
+        if let Some(hint) = hint.filter(|h| !h.contains('\0')) {
+            // whisper-rs never frees this copy; at under 1 KB per dictation
+            // that is a few MB after thousands of uses.
+            params.set_initial_prompt(hint);
+        }
         self.state
             .full(params, pcm)
             .context("transcription failed")?;
@@ -181,7 +197,7 @@ mod tests {
         #[test]
         #[ignore = "needs models"]
         fn silence_gives_empty_text() {
-            let text = engine().transcribe(&vec![0.0; 32_000], Language::Tr);
+            let text = engine().transcribe(&vec![0.0; 32_000], Language::Tr, None);
             assert_eq!(text.unwrap(), "");
         }
 
@@ -197,7 +213,7 @@ mod tests {
             // Twice: the second run must not be affected by the first.
             for _ in 0..2 {
                 let text = engine
-                    .transcribe(&pcm, Language::Auto)
+                    .transcribe(&pcm, Language::Auto, Some("Dikte, Tauri."))
                     .unwrap()
                     .to_lowercase();
                 assert!(text.contains("weather") || text.contains("hava"), "{text}");

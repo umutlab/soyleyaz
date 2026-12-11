@@ -17,7 +17,7 @@ fn main() -> anyhow::Result<()> {
     println!("load: {:?} gpu: {gpu}", loading.elapsed());
     for _ in 0..3 {
         let started = Instant::now();
-        let text = engine.transcribe(&pcm, Language::Auto)?;
+        let text = engine.transcribe(&pcm, Language::Auto, None)?;
         println!("10 s audio: {:?}\n{text}", started.elapsed());
     }
     Ok(())

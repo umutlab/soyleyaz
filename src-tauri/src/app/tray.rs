@@ -74,12 +74,14 @@ pub fn relabel(app: &AppHandle, context: &Context) -> tauri::Result<()> {
 }
 
 fn copy_last(context: &Context) {
-    let Some(text) = lock(&context.last_text).clone() else {
+    let Some(text) = lock(&context.history).latest().map(str::to_owned) else {
         return;
     };
-    // The user asked for this copy, so it may enter clipboard history.
-    if let Ok(mut clipboard) = arboard::Clipboard::new() {
-        // It may stay in local history but must not be synced off this PC.
-        let _ = clipboard.set().exclude_from_cloud().text(text);
-    }
+    let _ = copy(&text);
+}
+
+pub fn copy(text: &str) -> Result<(), arboard::Error> {
+    // The user asked for this copy, so it may stay in local clipboard history,
+    // but it must not be synced off this PC.
+    arboard::Clipboard::new()?.set().exclude_from_cloud().text(text)
 }

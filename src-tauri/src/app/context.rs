@@ -2,6 +2,7 @@
 
 use crate::config::{ModelId, Settings};
 use crate::controller::NoticeKind;
+use crate::history::History;
 use crate::models::catalog::{spec, vad_spec, ModelSpec};
 use crate::paths::AppPaths;
 use crate::state::Input;
@@ -21,8 +22,8 @@ pub struct Context {
     /// To the dictation state machine.
     pub inputs: Sender<Input>,
     pub engine: Sender<EngineMsg>,
-    /// Memory only, for "copy last text" in the tray.
-    pub last_text: Mutex<Option<String>>,
+    /// Memory only: the tray and the settings window can copy from it.
+    pub history: Mutex<History>,
     /// Cancel flag of the running download, if any.
     pub download: Mutex<Option<Arc<AtomicBool>>>,
     /// The overlay stays up until then to show a notice.

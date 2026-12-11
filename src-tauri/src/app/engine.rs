@@ -8,6 +8,7 @@ use crate::models::catalog::{spec, vad_spec};
 use crate::models::download::verify;
 use crate::state::Input;
 use crate::transcribe::{load_with_fallback, WhisperEngine};
+use crate::vocabulary;
 use anyhow::Result;
 use std::fs::{File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
@@ -15,7 +16,7 @@ use std::path::Path;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::sync::Arc;
 use std::time::Duration;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 
 const UNLOAD_AFTER: Duration = Duration::from_secs(5 * 60);
 
@@ -72,12 +73,22 @@ pub fn run(app: AppHandle, context: Arc<Context>, messages: Receiver<EngineMsg>)
                     let _ = context.inputs.send(Input::Failed);
                     continue;
                 };
-                let language = context.settings().language;
-                let (text, notice) = run_job(ready, &mut desktop, &pcm, language, |input| {
-                    let _ = context.inputs.send(input);
-                });
+                let settings = context.settings();
+                let hint = vocabulary::prompt(&settings.dictionary);
+                let (text, notice) = run_job(
+                    ready,
+                    &mut desktop,
+                    &pcm,
+                    settings.language,
+                    hint.as_deref(),
+                    |input| {
+                        let _ = context.inputs.send(input);
+                    },
+                );
                 if let Some(text) = text {
-                    *lock(&context.last_text) = Some(text);
+                    lock(&context.history).push(text);
+                    // Only the settings window shows the list.
+                    let _ = app.emit_to("settings", "history-changed", ());
                 }
                 if let Some(kind) = notice {
                     overlay::show_event(&app, &context, UiEvent::Notice(kind));

@@ -128,7 +128,7 @@ fn time_limit_stops_recording() {
 struct Says(Result<&'static str, &'static str>);
 
 impl Transcriber for Says {
-    fn transcribe(&mut self, _: &[f32], _: Language) -> Result<String> {
+    fn transcribe(&mut self, _: &[f32], _: Language, _hint: Option<&str>) -> Result<String> {
         self.0.map(str::to_owned).map_err(anyhow::Error::msg)
     }
 }
@@ -173,7 +173,7 @@ type JobResult = (Vec<Input>, Option<String>, Option<NoticeKind>);
 fn job(says: Says, screen: &mut Screen) -> JobResult {
     let mut inputs = Vec::new();
     let mut says = says;
-    let (text, notice) = run_job(&mut says, screen, &[0.0], Language::Tr, |i| inputs.push(i));
+    let (text, notice) = run_job(&mut says, screen, &[0.0], Language::Tr, None, |i| inputs.push(i));
     (inputs, text, notice)
 }
 

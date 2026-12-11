@@ -4,6 +4,7 @@ use super::context::{Context, EngineMsg};
 use super::{overlay, shortcuts, tray};
 use crate::audio::capture::{start_recording, Captured, Recording};
 use crate::controller::{Controller, Host, Recorder, UiEvent};
+use crate::sound::{self, Cues};
 use crate::state::Input;
 use anyhow::Result;
 use std::sync::atomic::Ordering;
@@ -68,6 +69,7 @@ impl Recorder for Mic {
 struct AppHost {
     app: AppHandle,
     context: Arc<Context>,
+    cues: Cues,
 }
 
 impl Host for AppHost {
@@ -76,6 +78,12 @@ impl Host for AppHost {
     }
 
     fn emit(&mut self, event: UiEvent) {
+        // Always tracked, so switching sounds on mid-recording stays consistent.
+        if let Some(cue) = self.cues.next(event) {
+            if self.context.settings().sounds {
+                sound::play(cue);
+            }
+        }
         overlay::show_event(&self.app, &self.context, event);
     }
 
@@ -98,6 +106,7 @@ pub fn run(app: AppHandle, context: Arc<Context>, inputs: Receiver<Input>) {
     let host = AppHost {
         app: app.clone(),
         context: context.clone(),
+        cues: Cues::default(),
     };
     let mut controller = Controller::new(mic, host);
     loop {

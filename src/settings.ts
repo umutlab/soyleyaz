@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import "./styles.css";
 import { byId } from "./dom";
+import { renderHistory } from "./history";
 import { isKey, t, type Key } from "./i18n";
 import { api, type ModelId, type ModelStatus, type Settings } from "./ipc";
 import { canFinishSetup, shortcutFrom } from "./logic";
@@ -60,6 +61,10 @@ function render() {
   renderModels();
   byId<HTMLInputElement>("autostart").checked = settings.autostart;
   byId<HTMLInputElement>("unload_when_idle").checked = settings.unload_when_idle;
+  byId<HTMLInputElement>("sounds").checked = settings.sounds;
+  // Do not overwrite what is being typed.
+  const dictionary = byId<HTMLTextAreaElement>("dictionary");
+  if (document.activeElement !== dictionary) dictionary.value = settings.dictionary;
   byId<HTMLSelectElement>("language").value = settings.language;
   byId<HTMLSelectElement>("ui_language").value = settings.ui_language;
   byId<HTMLSelectElement>("theme").value = settings.theme;
@@ -69,6 +74,10 @@ function render() {
   byId("mic-test").textContent = tr(testingMic ? "stopTest" : "testMic");
   byId("setup").hidden = settings.onboarded;
   byId<HTMLButtonElement>("finish").disabled = !canFinishSetup(models, settings.model);
+}
+
+async function refreshHistory() {
+  renderHistory(await api.getHistory(), settings.ui_language, showError);
 }
 
 async function refreshModels() {
@@ -136,14 +145,16 @@ async function onKeyDown(event: KeyboardEvent) {
 }
 
 function bindControls() {
-  for (const id of ["autostart", "unload_when_idle"] as const)
+  for (const id of ["autostart", "unload_when_idle", "sounds"] as const)
     byId<HTMLInputElement>(id).addEventListener("change", (e) =>
       save({ [id]: (e.target as HTMLInputElement).checked }),
     );
   for (const id of ["language", "ui_language", "theme"] as const)
     byId<HTMLSelectElement>(id).addEventListener("change", async (e) => {
       await save({ [id]: (e.target as HTMLSelectElement).value });
-      if (id === "ui_language") await renderMicrophones().then(render);
+      if (id !== "ui_language") return;
+      await renderMicrophones().then(render);
+      await refreshHistory();
     });
   byId<HTMLSelectElement>("microphone").addEventListener("change", async (e) => {
     if (testingMic) await toggleMicTest();
@@ -154,6 +165,13 @@ function bindControls() {
     row.querySelector("input")!.addEventListener("change", () => save({ model: id }));
     row.querySelector("button")!.addEventListener("click", () => modelAction(id));
   }
+  byId<HTMLTextAreaElement>("dictionary").addEventListener("change", (e) =>
+    save({ dictionary: (e.target as HTMLTextAreaElement).value }),
+  );
+  byId("history-clear").addEventListener("click", async () => {
+    await api.clearHistory();
+    await refreshHistory();
+  });
   byId("mic-test").addEventListener("click", toggleMicTest);
   byId("shortcut-change").addEventListener("click", () => setCapturing(!capturing));
   byId("finish").addEventListener("click", () => save({ onboarded: true }));
@@ -182,6 +200,7 @@ async function bindEvents() {
     if (!ok && !cancelled) showError("download-failed");
     await refreshModels();
   });
+  await listen("history-changed", refreshHistory);
   await listen<string>("notice", ({ payload }) => showError(payload));
   // The window was closed: the backend already stopped the microphone.
   await listen("settings-hidden", () => {
@@ -199,6 +218,7 @@ async function start() {
   bindControls();
   const info = await api.appInfo();
   await refreshModels();
+  await refreshHistory();
   const pending = await api.takeNotice();
   if (pending) showError(pending);
   const edition = info.portable ? ` · ${tr("portable")}` : "";

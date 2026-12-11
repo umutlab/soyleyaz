@@ -72,7 +72,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         settings: RwLock::new(settings.clone()),
         inputs,
         engine: engine_tx,
-        last_text: Mutex::new(None),
+        history: Mutex::default(),
         download: Mutex::new(None),
         notice_until: Mutex::new(None),
         idle: AtomicBool::new(true),
@@ -153,6 +153,9 @@ pub fn run() {
             commands::mic_test_stop,
             commands::app_info,
             commands::take_notice,
+            commands::get_history,
+            commands::copy_history,
+            commands::clear_history,
         ])
         .on_window_event(|window, event| {
             // Closing the settings window keeps the app in the tray.
