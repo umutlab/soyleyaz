@@ -1,0 +1,118 @@
+use super::*;
+
+#[derive(Default)]
+struct Fake {
+    clip: Option<ClipContent>,
+    log: Vec<String>,
+    modifier_polls_left: u32,
+    elevated: bool,
+    paste_fails: bool,
+}
+
+impl Desktop for Fake {
+    fn clipboard(&mut self) -> Result<ClipContent> {
+        self.clip.clone().ok_or_else(|| anyhow::anyhow!("locked"))
+    }
+    fn set_clipboard_private(&mut self, text: &str) -> Result<()> {
+        self.clip = Some(ClipContent::Text(text.into()));
+        self.log.push(format!("set {text}"));
+        Ok(())
+    }
+    fn clear_clipboard(&mut self) -> Result<()> {
+        self.clip = Some(ClipContent::Empty);
+        self.log.push("clear".into());
+        Ok(())
+    }
+    fn paste(&mut self) -> Result<()> {
+        anyhow::ensure!(!self.paste_fails, "blocked");
+        self.log.push("paste".into());
+        Ok(())
+    }
+    fn type_text(&mut self, text: &str) -> Result<()> {
+        self.log.push(format!("type {text}"));
+        Ok(())
+    }
+    fn modifiers_down(&mut self) -> bool {
+        let down = self.modifier_polls_left > 0;
+        self.modifier_polls_left = self.modifier_polls_left.saturating_sub(1);
+        down
+    }
+    fn target_is_elevated(&mut self) -> bool {
+        self.elevated
+    }
+    fn sleep(&mut self, _: Duration) {}
+}
+
+fn with_clip(clip: ClipContent) -> Fake {
+    Fake {
+        clip: Some(clip),
+        ..Fake::default()
+    }
+}
+
+#[test]
+fn text_is_pasted_and_old_clipboard_restored() {
+    let mut d = with_clip(ClipContent::Text("old".into()));
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::Inserted);
+    assert_eq!(d.log, ["set new", "paste", "set old"]);
+}
+
+#[test]
+fn empty_clipboard_is_cleared_after() {
+    let mut d = with_clip(ClipContent::Empty);
+    inject(&mut d, "new").unwrap();
+    assert_eq!(d.log, ["set new", "paste", "clear"]);
+}
+
+#[test]
+fn non_text_clipboard_is_untouched_and_text_typed() {
+    let mut d = with_clip(ClipContent::Other);
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::Inserted);
+    assert_eq!(d.log, ["type new"]);
+}
+
+#[test]
+fn unreadable_clipboard_is_untouched_and_text_typed() {
+    let mut d = Fake::default();
+    inject(&mut d, "new").unwrap();
+    assert_eq!(d.log, ["type new"]);
+}
+
+#[test]
+fn waits_for_modifiers_before_paste() {
+    let mut d = with_clip(ClipContent::Empty);
+    d.modifier_polls_left = 5;
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::Inserted);
+    assert_eq!(d.modifier_polls_left, 0);
+}
+
+#[test]
+fn modifiers_stuck_over_2s_leaves_text_on_clipboard() {
+    let mut d = with_clip(ClipContent::Empty);
+    d.modifier_polls_left = 1_000;
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::LeftOnClipboard);
+    assert_eq!(d.log, ["set new"]);
+}
+
+#[test]
+fn elevated_target_leaves_text_on_clipboard() {
+    let mut d = with_clip(ClipContent::Text("old".into()));
+    d.elevated = true;
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::LeftOnClipboard);
+    assert_eq!(d.log, ["set new"]);
+}
+
+#[test]
+fn empty_text_does_nothing() {
+    let mut d = with_clip(ClipContent::Empty);
+    assert_eq!(inject(&mut d, "").unwrap(), Outcome::Inserted);
+    assert!(d.log.is_empty());
+}
+
+#[test]
+fn paste_error_keeps_text_on_clipboard() {
+    let mut d = with_clip(ClipContent::Text("old".into()));
+    d.paste_fails = true;
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::LeftOnClipboard);
+    assert_eq!(d.clip, Some(ClipContent::Text("new".into())));
+}
