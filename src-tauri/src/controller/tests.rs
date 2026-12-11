@@ -87,10 +87,7 @@ fn missing_microphone_notifies_and_stays_idle() {
     let mut c = controller(mic, App::default());
     c.handle(Input::KeyDown, 0);
     c.handle(Input::KeyUp, 900);
-    assert_eq!(
-        c.host.events,
-        [UiEvent::Notice(NoticeKind::NoMicrophone)]
-    );
+    assert_eq!(c.host.events, [UiEvent::Notice(NoticeKind::NoMicrophone)]);
     assert!(c.host.jobs.is_empty() && !c.host.escape);
 }
 
@@ -103,10 +100,7 @@ fn missing_model_notifies_without_recording() {
     let mut c = controller(Mic::default(), app);
     c.handle(Input::KeyDown, 0);
     c.handle(Input::KeyUp, 900);
-    assert_eq!(
-        c.host.events,
-        [UiEvent::Notice(NoticeKind::ModelMissing)]
-    );
+    assert_eq!(c.host.events, [UiEvent::Notice(NoticeKind::ModelMissing)]);
 }
 
 #[test]

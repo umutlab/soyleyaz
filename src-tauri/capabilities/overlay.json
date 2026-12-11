@@ -1,0 +1,6 @@
+{
+  "identifier": "overlay",
+  "description": "Recording indicator: listen to events only.",
+  "windows": ["overlay"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

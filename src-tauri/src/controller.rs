@@ -112,8 +112,7 @@ impl<R: Recorder, H: Host> Controller<R, H> {
     fn finish_capture(&mut self) {
         let captured = self.recorder.stop();
         if captured.device_lost {
-            self.host
-                .emit(UiEvent::Notice(NoticeKind::MicrophoneLost));
+            self.host.emit(UiEvent::Notice(NoticeKind::MicrophoneLost));
         }
         self.host.submit(captured.pcm);
     }

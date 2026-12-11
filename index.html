@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="tr" data-theme="system">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dikte</title>
+  </head>
+  <body>
+    <main>
+      <h1>Dikte</h1>
+      <p id="error" role="alert"></p>
+
+      <section id="setup" aria-labelledby="setup-title" hidden>
+        <h2 id="setup-title" data-i18n="setupTitle"></h2>
+        <p data-i18n="setupModel"></p>
+        <p data-i18n="setupMic"></p>
+        <p data-i18n="setupShortcut"></p>
+        <button id="finish" class="primary" type="button" data-i18n="finish" disabled></button>
+      </section>
+
+      <section aria-labelledby="model-title">
+        <h2 id="model-title" data-i18n="model"></h2>
+        <div class="row" data-model="large-v3-turbo">
+          <span>
+            <label><input type="radio" name="model" value="large-v3-turbo" /> <span data-i18n="modelLarge"></span></label>
+            <span class="hint"></span>
+          </span>
+          <button type="button"></button>
+        </div>
+        <div class="row" data-model="small">
+          <span>
+            <label><input type="radio" name="model" value="small" /> <span data-i18n="modelSmall"></span></label>
+            <span class="hint"></span>
+          </span>
+          <button type="button"></button>
+        </div>
+        <progress id="download-progress" max="1" value="0" data-i18n-label="downloading" hidden></progress>
+        <label class="row"><span data-i18n="unloadWhenIdle"></span><input type="checkbox" id="unload_when_idle" /></label>
+      </section>
+
+      <section aria-labelledby="mic-title">
+        <h2 id="mic-title" data-i18n="microphone"></h2>
+        <div class="row">
+          <select id="microphone" data-i18n-label="microphone"></select>
+          <button id="mic-test" type="button"></button>
+        </div>
+        <progress id="mic-level" max="1" value="0" data-i18n-label="micLevel"></progress>
+      </section>
+
+      <section aria-labelledby="shortcut-title">
+        <h2 id="shortcut-title" data-i18n="shortcut"></h2>
+        <div class="row">
+          <span><kbd id="shortcut-value"></kbd></span>
+          <button id="shortcut-change" type="button"></button>
+        </div>
+        <p class="hint" data-i18n="shortcutHelp"></p>
+      </section>
+
+      <section aria-labelledby="general-title">
+        <h2 id="general-title" data-i18n="general"></h2>
+        <label class="row"><span data-i18n="autostart"></span><input type="checkbox" id="autostart" /></label>
+        <label class="row">
+          <span data-i18n="dictationLanguage"></span>
+          <select id="language">
+            <option value="tr" data-i18n="languageTr"></option>
+            <option value="en" data-i18n="languageEn"></option>
+            <option value="auto" data-i18n="languageAuto"></option>
+          </select>
+        </label>
+        <label class="row">
+          <span data-i18n="uiLanguage"></span>
+          <select id="ui_language">
+            <option value="tr">Türkçe</option>
+            <option value="en">English</option>
+          </select>
+        </label>
+        <label class="row">
+          <span data-i18n="theme"></span>
+          <select id="theme">
+            <option value="system" data-i18n="themeSystem"></option>
+            <option value="light" data-i18n="themeLight"></option>
+            <option value="dark" data-i18n="themeDark"></option>
+          </select>
+        </label>
+      </section>
+
+      <section aria-labelledby="about-title">
+        <h2 id="about-title" data-i18n="about"></h2>
+        <p data-i18n="privacy"></p>
+        <p class="hint" data-i18n="license"></p>
+        <p class="hint" id="app-info"></p>
+      </section>
+    </main>
+    <script type="module" src="/src/settings.ts"></script>
+  </body>
+</html>

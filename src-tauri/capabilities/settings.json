@@ -1,0 +1,22 @@
+{
+  "identifier": "settings",
+  "description": "Settings window: listen to app events and call Dikte's own commands.",
+  "windows": [
+    "settings"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-get-settings",
+    "allow-set-settings",
+    "allow-suspend-shortcut",
+    "allow-list-microphones",
+    "allow-model-status",
+    "allow-download-model",
+    "allow-cancel-download",
+    "allow-delete-model",
+    "allow-mic-test-start",
+    "allow-mic-test-stop",
+    "allow-app-info"
+  ]
+}

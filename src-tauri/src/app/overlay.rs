@@ -1,0 +1,93 @@
+//! The small recording indicator. It must never take keyboard focus.
+
+use super::context::{lock, notice_name, Context, NOTICE_SECONDS};
+use crate::controller::UiEvent;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, WebviewUrl, WebviewWindowBuilder};
+
+pub const LABEL: &str = "overlay";
+const WIDTH: f64 = 360.0;
+const HEIGHT: f64 = 64.0;
+const BOTTOM_MARGIN: f64 = 72.0;
+
+pub fn create(app: &AppHandle, context: &Context) -> tauri::Result<()> {
+    let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("overlay.html".into()))
+        .title("Dikte")
+        .inner_size(WIDTH, HEIGHT)
+        .decorations(false)
+        .transparent(true)
+        .shadow(false)
+        .resizable(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .focusable(false)
+        .focused(false)
+        .visible(false);
+    if context.paths.portable {
+        builder = builder.data_directory(super::webview_dir(context));
+    }
+    builder.build()?.set_ignore_cursor_events(true)
+}
+
+fn place(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    // Follow the mouse so the indicator is on the screen being used.
+    let monitor = app
+        .cursor_position()
+        .ok()
+        .and_then(|p| app.monitor_from_point(p.x, p.y).ok().flatten())
+        .or_else(|| app.primary_monitor().ok().flatten());
+    if let Some(monitor) = monitor {
+        let scale = monitor.scale_factor();
+        let area = monitor.work_area();
+        let x = area.position.x + ((f64::from(area.size.width) - WIDTH * scale) / 2.0) as i32;
+        let bottom = area.position.y + area.size.height as i32;
+        let y = bottom - ((HEIGHT + BOTTOM_MARGIN) * scale) as i32;
+        let _ = window.set_position(PhysicalPosition::new(x, y));
+    }
+}
+
+/// Failures here only affect the indicator, so they are not propagated.
+pub fn show_event(app: &AppHandle, context: &Context, event: UiEvent) {
+    let _ = app.emit("ui-language", context.settings().ui_language);
+    match event {
+        UiEvent::Notice(kind) => {
+            *lock(&context.notice_until) =
+                Some(Instant::now() + Duration::from_secs(NOTICE_SECONDS));
+            let _ = app.emit("notice", notice_name(kind));
+        }
+        other => {
+            context.idle.store(
+                matches!(other, UiEvent::Idle | UiEvent::Paused),
+                Ordering::SeqCst,
+            );
+            let _ = app.emit("ui-state", other);
+        }
+    }
+    if matches!(
+        event,
+        UiEvent::Listening | UiEvent::Transcribing | UiEvent::Notice(_)
+    ) {
+        place(app);
+        if let Some(window) = app.get_webview_window(LABEL) {
+            let _ = window.show();
+        }
+    } else {
+        hide_when_done(app, context);
+    }
+}
+
+pub fn hide_when_done(app: &AppHandle, context: &Context) {
+    let showing_notice = lock(&context.notice_until).is_some_and(|until| Instant::now() < until);
+    if showing_notice || !context.idle.load(Ordering::SeqCst) {
+        return;
+    }
+    if let Some(window) = app.get_webview_window(LABEL) {
+        if window.is_visible().unwrap_or(false) {
+            let _ = window.hide();
+        }
+    }
+}

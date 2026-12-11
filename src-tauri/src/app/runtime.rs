@@ -1,0 +1,107 @@
+//! The controller thread and its connections to the microphone and UI.
+
+use super::context::{Context, EngineMsg};
+use super::{overlay, shortcuts};
+use crate::audio::capture::{start_recording, Captured, Recording};
+use crate::controller::{Controller, Host, Recorder, UiEvent};
+use crate::state::Input;
+use anyhow::Result;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
+
+const TICK: Duration = Duration::from_millis(200);
+const LEVEL_INTERVAL: Duration = Duration::from_millis(50);
+
+/// Starts the microphone and streams its loudness to `target` windows.
+pub fn record_with_levels(
+    app: &AppHandle,
+    device: Option<&str>,
+    target: &'static str,
+) -> Result<Recording> {
+    let app = app.clone();
+    let last = std::sync::Mutex::new(Instant::now());
+    start_recording(device, move |level| {
+        let Ok(mut last) = last.try_lock() else {
+            return;
+        };
+        if last.elapsed() >= LEVEL_INTERVAL {
+            *last = Instant::now();
+            let _ = app.emit_to(target, "mic-level", level);
+        }
+    })
+}
+
+struct Mic {
+    app: AppHandle,
+    context: Arc<Context>,
+    recording: Option<Recording>,
+}
+
+impl Recorder for Mic {
+    fn start(&mut self) -> Result<()> {
+        let device = self.context.settings().microphone;
+        self.recording = Some(record_with_levels(
+            &self.app,
+            device.as_deref(),
+            overlay::LABEL,
+        )?);
+        Ok(())
+    }
+
+    fn stop(&mut self) -> Captured {
+        self.recording
+            .take()
+            .map(Recording::stop)
+            .unwrap_or_default()
+    }
+}
+
+struct AppHost {
+    app: AppHandle,
+    context: Arc<Context>,
+}
+
+impl Host for AppHost {
+    fn grab_escape(&mut self, grab: bool) {
+        shortcuts::grab_escape(&self.app, &self.context, grab);
+    }
+
+    fn emit(&mut self, event: UiEvent) {
+        overlay::show_event(&self.app, &self.context, event);
+    }
+
+    fn model_ready(&mut self) -> bool {
+        self.context.model_ready()
+    }
+
+    fn submit(&mut self, pcm: Vec<f32>) {
+        let _ = self.context.engine.send(EngineMsg::Transcribe(pcm));
+    }
+}
+
+pub fn run(app: AppHandle, context: Arc<Context>, inputs: Receiver<Input>) {
+    let started = Instant::now();
+    let mic = Mic {
+        app: app.clone(),
+        context: context.clone(),
+        recording: None,
+    };
+    let host = AppHost {
+        app: app.clone(),
+        context: context.clone(),
+    };
+    let mut controller = Controller::new(mic, host);
+    loop {
+        let now = || started.elapsed().as_millis() as u64;
+        match inputs.recv_timeout(TICK) {
+            Ok(input) => controller.handle(input, now()),
+            Err(RecvTimeoutError::Timeout) => {
+                controller.tick(now());
+                overlay::hide_when_done(&app, &context);
+            }
+            Err(RecvTimeoutError::Disconnected) => break,
+        }
+    }
+}

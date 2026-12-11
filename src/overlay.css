@@ -1,0 +1,26 @@
+/* Always dark: it floats over arbitrary content. */
+html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; }
+body { display: grid; place-items: center; font: 600 14px "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+#pill {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100% - 8px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid #2c3d3d;
+  background: #0d1414;
+  color: #eef6f5;
+  white-space: nowrap;
+}
+#dot { width: 10px; height: 10px; border-radius: 50%; background: #5eead4; }
+[data-mode="listening"] #dot { background: #f87171; }
+[data-mode="notice"] #dot { background: #fb923c; }
+[data-mode="transcribing"] #dot { animation: pulse 800ms ease-in-out infinite alternate; }
+#bars { display: none; align-items: center; gap: 3px; height: 20px; }
+#bars i { width: 3px; height: 20px; border-radius: 2px; background: #5eead4; transform: scaleY(0.2); transition: transform 80ms linear; }
+[data-mode="listening"] #bars { display: flex; }
+#time { font-variant-numeric: tabular-nums; color: #a8bcbb; }
+#time:empty { display: none; }
+@keyframes pulse { to { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

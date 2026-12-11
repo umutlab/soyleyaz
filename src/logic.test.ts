@@ -1,0 +1,71 @@
+import { describe, expect, test } from "vitest";
+import { dictionaries, t } from "./i18n";
+import { canFinishSetup, formatTime, overlayView, shortcutFrom } from "./logic";
+
+const keys = (over: Partial<KeyboardEvent>) =>
+  ({ ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, code: "", ...over });
+
+describe("i18n", () => {
+  test("turkish and english have identical keys and no empty text", () => {
+    expect(Object.keys(dictionaries.en).sort()).toEqual(Object.keys(dictionaries.tr).sort());
+    for (const lang of ["tr", "en"] as const)
+      for (const value of Object.values(dictionaries[lang])) expect(value).not.toBe("");
+  });
+});
+
+describe("shortcutFrom", () => {
+  test("formats ctrl shift space", () => {
+    expect(shortcutFrom(keys({ ctrlKey: true, shiftKey: true, code: "Space" }))).toBe(
+      "Ctrl+Shift+Space",
+    );
+  });
+  test("formats letters, digits, function and windows keys", () => {
+    expect(shortcutFrom(keys({ altKey: true, code: "KeyD" }))).toBe("Alt+D");
+    expect(shortcutFrom(keys({ metaKey: true, code: "Digit1" }))).toBe("Super+1");
+    expect(shortcutFrom(keys({ code: "F9" }))).toBe("F9");
+  });
+  test("rejects a combination without a normal key", () => {
+    expect(shortcutFrom(keys({ ctrlKey: true, code: "ControlLeft" }))).toBeNull();
+  });
+  test("rejects keys that would hijack typing", () => {
+    expect(shortcutFrom(keys({ code: "KeyA" }))).toBeNull();
+    expect(shortcutFrom(keys({ shiftKey: true, code: "KeyA" }))).toBeNull();
+  });
+});
+
+describe("formatTime", () => {
+  test("formats 4 seconds as 0:04", () => {
+    expect(formatTime(4)).toBe("0:04");
+    expect(formatTime(65.9)).toBe("1:05");
+  });
+});
+
+describe("overlayView", () => {
+  test("renders listening with a timer", () => {
+    expect(overlayView("listening", null, 4, "tr")).toEqual({
+      mode: "listening",
+      label: t("listening", "tr"),
+      time: "0:04",
+    });
+  });
+  test("renders transcribing without a timer", () => {
+    expect(overlayView("transcribing", null, 4, "en")).toEqual({
+      mode: "transcribing",
+      label: t("transcribing", "en"),
+      time: "",
+    });
+  });
+  test("a notice takes precedence", () => {
+    expect(overlayView("transcribing", "copied-only", 0, "en").label).toBe(
+      t("copied-only", "en"),
+    );
+  });
+});
+
+describe("canFinishSetup", () => {
+  test("needs the selected model on disk", () => {
+    const status = [{ id: "small", bytes: 1, downloaded: true }] as const;
+    expect(canFinishSetup([...status], "large-v3-turbo")).toBe(false);
+    expect(canFinishSetup([...status], "small")).toBe(true);
+  });
+});
