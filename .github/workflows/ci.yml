@@ -31,6 +31,13 @@ jobs:
           $env:VULKAN_SDK = (Get-ChildItem C:\VulkanSDK | Sort-Object Name | Select-Object -Last 1).FullName
           cd src-tauri
           powershell -File ../scripts/dev.ps1 cargo test --locked
+      - name: Format and lint
+        run: |
+          $env:VULKAN_SDK = (Get-ChildItem C:\VulkanSDK | Sort-Object Name | Select-Object -Last 1).FullName
+          cd src-tauri
+          cargo fmt --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          powershell -File ../scripts/dev.ps1 cargo clippy --all-targets --locked -- -D warnings
       - name: Installer and portable zip
         run: |
           $env:VULKAN_SDK = (Get-ChildItem C:\VulkanSDK | Sort-Object Name | Select-Object -Last 1).FullName

@@ -8,6 +8,8 @@ struct Fake {
     elevated: bool,
     paste_fails: bool,
     copied_while_waiting: bool,
+    copied_while_pasting: bool,
+    hung: bool,
     version: u32,
 }
 
@@ -26,6 +28,9 @@ impl Desktop for Fake {
         Ok(())
     }
     fn paste(&mut self) -> Result<()> {
+        if self.copied_while_pasting {
+            self.version += 1;
+        }
         anyhow::ensure!(!self.paste_fails, "blocked");
         self.log.push("paste".into());
         Ok(())
@@ -41,6 +46,9 @@ impl Desktop for Fake {
     }
     fn target_is_elevated(&mut self) -> bool {
         self.elevated
+    }
+    fn target_responds(&mut self) -> bool {
+        !self.hung
     }
     fn clipboard_version(&mut self) -> u32 {
         self.version
@@ -138,6 +146,22 @@ fn non_text_clipboard_survives_copy_only_paths() {
 fn something_copied_during_the_paste_is_not_overwritten() {
     let mut d = with_clip(ClipContent::Text("old".into()));
     d.copied_while_waiting = true;
+    inject(&mut d, "new").unwrap();
+    assert_eq!(d.log, ["set new", "paste"]);
+}
+
+#[test]
+fn a_hung_target_keeps_the_dictation_on_the_clipboard() {
+    let mut d = with_clip(ClipContent::Text("secret".into()));
+    d.hung = true;
+    inject(&mut d, "new").unwrap();
+    assert_eq!(d.log, ["set new", "paste"]);
+}
+
+#[test]
+fn a_copy_made_before_the_paste_returns_is_not_overwritten() {
+    let mut d = with_clip(ClipContent::Text("old".into()));
+    d.copied_while_pasting = true;
     inject(&mut d, "new").unwrap();
     assert_eq!(d.log, ["set new", "paste"]);
 }

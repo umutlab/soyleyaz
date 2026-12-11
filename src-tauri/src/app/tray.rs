@@ -83,5 +83,8 @@ fn copy_last(context: &Context) {
 pub fn copy(text: &str) -> Result<(), arboard::Error> {
     // The user asked for this copy, so it may stay in local clipboard history,
     // but it must not be synced off this PC.
-    arboard::Clipboard::new()?.set().exclude_from_cloud().text(text)
+    arboard::Clipboard::new()?
+        .set()
+        .exclude_from_cloud()
+        .text(text)
 }

@@ -6,6 +6,7 @@ use arboard::{Clipboard, SetExtWindows};
 use std::time::Duration;
 use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::{CloseHandle, HANDLE};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
 use windows::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
 use windows::Win32::System::DataExchange::{
     CloseClipboard, EnumClipboardFormats, GetClipboardSequenceNumber, OpenClipboard,
@@ -19,7 +20,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN,
     VK_SHIFT, VK_V,
 };
-use windows::Win32::UI::WindowsAndMessaging::{GetForegroundWindow, GetWindowThreadProcessId};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetForegroundWindow, GetWindowThreadProcessId, SendMessageTimeoutW, SMTO_ABORTIFHUNG, WM_NULL,
+};
+
+const RESPOND_TIMEOUT_MS: u32 = 1_000;
 
 // CF_TEXT, CF_OEMTEXT, CF_UNICODETEXT, CF_LOCALE
 const PLAIN_TEXT_FORMATS: [u32; 4] = [1, 7, 13, 16];
@@ -192,6 +197,23 @@ impl Desktop for WinDesktop {
     fn clipboard_version(&mut self) -> u32 {
         // SAFETY: takes no arguments and only reads a counter.
         unsafe { GetClipboardSequenceNumber() }
+    }
+
+    fn target_responds(&mut self) -> bool {
+        // SAFETY: WM_NULL carries no data and the call gives up after the timeout.
+        unsafe {
+            let window = GetForegroundWindow();
+            SendMessageTimeoutW(
+                window,
+                WM_NULL,
+                WPARAM(0),
+                LPARAM(0),
+                SMTO_ABORTIFHUNG,
+                RESPOND_TIMEOUT_MS,
+                None,
+            )
+            .0 != 0
+        }
     }
 
     fn sleep(&mut self, duration: Duration) {

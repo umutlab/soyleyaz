@@ -28,6 +28,8 @@ pub trait Desktop {
     fn target_is_elevated(&mut self) -> bool;
     /// Changes whenever anyone writes to the clipboard.
     fn clipboard_version(&mut self) -> u32;
+    /// `false` when the focused window is hung and has not read the paste yet.
+    fn target_responds(&mut self) -> bool;
     fn sleep(&mut self, duration: Duration);
 }
 
@@ -77,14 +79,15 @@ fn paste_and_restore(
     previous: ClipContent,
 ) -> Result<Outcome> {
     desktop.set_clipboard_private(text)?;
+    let ours = desktop.clipboard_version();
     if desktop.paste().is_err() {
         return Ok(Outcome::LeftOnClipboard);
     }
     // The target reads the clipboard asynchronously.
-    let ours = desktop.clipboard_version();
     desktop.sleep(RESTORE_DELAY);
     // Something copied meanwhile is newer than what we saved.
-    if desktop.clipboard_version() != ours {
+    // A hung target would otherwise paste the old content later.
+    if desktop.clipboard_version() != ours || !desktop.target_responds() {
         return Ok(Outcome::Inserted);
     }
     // The text is already inserted; a failed restore must not report failure.

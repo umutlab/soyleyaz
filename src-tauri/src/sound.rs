@@ -1,5 +1,6 @@
 //! Short tones that tell the user listening started or stopped.
 
+use crate::audio::resample::TARGET_RATE;
 use crate::controller::UiEvent;
 use std::sync::OnceLock;
 use windows::core::PCWSTR;
@@ -91,6 +92,18 @@ pub fn play(cue: Cue) {
     };
 }
 
+/// The speakers can carry the start tone into the microphone, where it would
+/// pass for speech. Silencing keeps the timing of everything after it.
+pub fn mute_start_tone(pcm: Vec<f32>) -> Vec<f32> {
+    let length = (NOTE_SAMPLES * 2) as usize * TARGET_RATE as usize / RATE as usize;
+    // Covers the playback delay as well.
+    let muted = length + TARGET_RATE as usize / 50;
+    pcm.into_iter()
+        .enumerate()
+        .map(|(i, sample)| if i < muted { 0.0 } else { sample })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,5 +131,14 @@ mod tests {
             assert!(data <= RATE as usize / 5 * 2, "under 200 ms");
         }
         assert_ne!(tone(Cue::Start), tone(Cue::Stop));
+    }
+
+    #[test]
+    fn the_start_tone_is_removed_from_the_recording() {
+        let pcm = mute_start_tone(vec![1.0; 16_000]);
+        assert_eq!(pcm.len(), 16_000);
+        assert!(pcm[..2_400].iter().all(|s| *s == 0.0));
+        assert!(pcm[3_200..].iter().all(|s| *s == 1.0));
+        assert_eq!(mute_start_tone(vec![1.0; 10]), vec![0.0; 10]);
     }
 }

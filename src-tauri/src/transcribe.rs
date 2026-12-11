@@ -2,6 +2,7 @@
 
 use crate::audio::resample::TARGET_RATE;
 use crate::config::Language;
+use crate::vocabulary;
 use anyhow::{Context, Result};
 use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
@@ -12,12 +13,8 @@ use whisper_rs::{
 
 pub trait Transcriber: Send {
     /// `hint` lists words the speaker is likely to use.
-    fn transcribe(
-        &mut self,
-        pcm: &[f32],
-        language: Language,
-        hint: Option<&str>,
-    ) -> Result<String>;
+    fn transcribe(&mut self, pcm: &[f32], language: Language, hint: Option<&str>)
+        -> Result<String>;
 }
 
 /// Whisper invents text for very short clips.
@@ -98,10 +95,22 @@ impl Transcriber for WhisperEngine {
         if pcm.len() < MIN_SAMPLES || !self.has_speech(pcm)? {
             return Ok(String::new());
         }
+        let hint = hint.filter(|h| !h.contains('\0'));
+        let text = self.run(pcm, language, hint)?;
+        // Checked by running again, so real speech that happens to match survives.
+        if hint.is_some_and(|h| vocabulary::is_echo(&text, h)) {
+            return self.run(pcm, language, None);
+        }
+        Ok(text)
+    }
+}
+
+impl WhisperEngine {
+    fn run(&mut self, pcm: &[f32], language: Language, hint: Option<&str>) -> Result<String> {
         let mut params = full_params(language);
-        if let Some(hint) = hint.filter(|h| !h.contains('\0')) {
-            // whisper-rs never frees this copy; at under 1 KB per dictation
-            // that is a few MB after thousands of uses.
+        if let Some(hint) = hint {
+            // whisper-rs never frees this copy: at most about 2 KB per
+            // dictation with a full dictionary.
             params.set_initial_prompt(hint);
         }
         self.state

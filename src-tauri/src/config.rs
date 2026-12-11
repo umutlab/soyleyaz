@@ -1,7 +1,8 @@
 //! User settings, persisted as JSON.
 
 use serde::{Deserialize, Serialize};
-use std::{io, path::Path};
+use std::io::{self, Write};
+use std::path::Path;
 
 pub const DEFAULT_SHORTCUT: &str = "Ctrl+Shift+Space";
 
@@ -99,7 +100,8 @@ pub fn valid_shortcut(shortcut: &str) -> bool {
     {
         return false;
     }
-    let ctrl_only = matches!(modifiers, [m] if m == "ctrl" || m == "control");
+    let ctrl_only =
+        !modifiers.is_empty() && modifiers.iter().all(|m| m == "ctrl" || m == "control");
     if ctrl_only && ["a", "c", "v", "x", "z"].contains(&key.as_str()) {
         return false;
     }
@@ -126,11 +128,25 @@ pub fn load_settings(path: &Path) -> Settings {
         let _ = std::fs::rename(path, path.with_extension("json.bak"));
         Settings::default()
     });
-    if valid_shortcut(&settings.shortcut) {
-        return settings;
+    sanitised(settings)
+}
+
+/// A hand-edited file must not bind a typing key or block every later save.
+fn sanitised(settings: Settings) -> Settings {
+    let shortcut = if valid_shortcut(&settings.shortcut) {
+        settings.shortcut
+    } else {
+        DEFAULT_SHORTCUT.into()
+    };
+    let mut dictionary = settings.dictionary;
+    let mut end = dictionary.len().min(MAX_DICTIONARY_BYTES);
+    while !dictionary.is_char_boundary(end) {
+        end -= 1;
     }
+    dictionary.truncate(end);
     Settings {
-        shortcut: DEFAULT_SHORTCUT.into(),
+        shortcut,
+        dictionary,
         ..settings
     }
 }
@@ -141,7 +157,11 @@ pub fn save_settings(path: &Path, settings: &Settings) -> io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(settings)?)?;
+    let mut file = std::fs::File::create(&tmp)?;
+    file.write_all(&serde_json::to_vec_pretty(settings)?)?;
+    // Without this a power loss can leave an empty file after the rename.
+    file.sync_all()?;
+    drop(file);
     std::fs::rename(&tmp, path)
 }
 
@@ -233,5 +253,18 @@ mod tests {
         assert!(first_run_aware(&path, false).autostart);
         save_settings(&path, &Settings::default()).unwrap();
         assert!(first_run_aware(&path, true).autostart);
+    }
+
+    #[test]
+    fn repeating_a_modifier_does_not_unlock_paste() {
+        assert!(!valid_shortcut("Ctrl+Control+V"));
+    }
+
+    #[test]
+    fn oversized_dictionary_is_cut_on_load() {
+        let big = "ş".repeat(MAX_DICTIONARY_BYTES);
+        let (_d, path) = file(Some(&format!(r#"{{"dictionary":"{big}"}}"#)));
+        let kept = load_settings(&path).dictionary;
+        assert!(kept.len() <= MAX_DICTIONARY_BYTES && !kept.is_empty());
     }
 }

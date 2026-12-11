@@ -165,6 +165,13 @@ pub fn run() {
                 commands::on_settings_hidden(window.app_handle());
                 let _ = window.hide();
             }
+            // Minimising does not tell the page either.
+            if matches!(event, WindowEvent::Resized(_))
+                && window.label() == "settings"
+                && window.is_minimized().unwrap_or(false)
+            {
+                commands::on_settings_hidden(window.app_handle());
+            }
         })
         .run(tauri::generate_context!())
         .expect("failed to start Dikte");

@@ -1,7 +1,7 @@
 //! The user's own words, given to Whisper as a hint so it spells them right.
 
 /// Whisper only reads about 224 tokens of hint; Turkish averages ~3 characters each.
-pub const MAX_PROMPT_CHARS: usize = 600;
+pub const MAX_PROMPT_CHARS: usize = 500;
 
 /// One word or phrase per line or comma. `None` when there is nothing to say.
 pub fn prompt(dictionary: &str) -> Option<String> {
@@ -14,13 +14,31 @@ pub fn prompt(dictionary: &str) -> Option<String> {
         if word.is_empty() || words.contains(&word) {
             continue;
         }
-        length += word.chars().count() + 2;
-        if length > MAX_PROMPT_CHARS {
-            break;
+        let longer = length + word.chars().count() + 2;
+        if longer > MAX_PROMPT_CHARS {
+            continue;
         }
+        length = longer;
         words.push(word);
     }
     (!words.is_empty()).then(|| format!("{}.", words.join(", ")))
+}
+
+fn words(text: &str) -> Vec<String> {
+    text.split(|c: char| c.is_whitespace() || c == ',')
+        .map(|w| {
+            w.trim_matches(|c: char| !c.is_alphanumeric())
+                .to_lowercase()
+        })
+        .filter(|w| !w.is_empty())
+        .collect()
+}
+
+/// On noise Whisper tends to repeat its hint. Two or more words that appear in
+/// the hint in the same order are worth a second look.
+pub fn is_echo(text: &str, hint: &str) -> bool {
+    let (said, hinted) = (words(text), words(hint));
+    said.len() >= 2 && hinted.windows(said.len()).any(|w| w == said.as_slice())
 }
 
 #[cfg(test)]
@@ -51,5 +69,21 @@ mod tests {
         let hint = prompt(&many.join("\n")).unwrap();
         assert!(hint.chars().count() <= MAX_PROMPT_CHARS);
         assert!(hint.starts_with("kelime0, kelime1,"));
+    }
+
+    #[test]
+    fn one_oversized_line_does_not_discard_the_rest() {
+        let long = "x".repeat(MAX_PROMPT_CHARS);
+        assert_eq!(prompt(&format!("{long}\nTauri")).as_deref(), Some("Tauri."));
+    }
+
+    #[test]
+    fn output_repeating_the_hint_is_suspect() {
+        let hint = "Deniz, Tauri, whisper.cpp.";
+        assert!(is_echo("Deniz, Tauri, whisper.cpp.", hint));
+        assert!(is_echo("tauri whisper.cpp", hint));
+        assert!(!is_echo("Tauri.", hint), "one word is ordinary speech");
+        assert!(!is_echo("Deniz bugün Tauri öğreniyor.", hint));
+        assert!(!is_echo("", hint));
     }
 }

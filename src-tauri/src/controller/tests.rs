@@ -162,6 +162,9 @@ impl Desktop for Screen {
     fn target_is_elevated(&mut self) -> bool {
         self.elevated
     }
+    fn target_responds(&mut self) -> bool {
+        true
+    }
     fn clipboard_version(&mut self) -> u32 {
         0
     }
@@ -173,7 +176,9 @@ type JobResult = (Vec<Input>, Option<String>, Option<NoticeKind>);
 fn job(says: Says, screen: &mut Screen) -> JobResult {
     let mut inputs = Vec::new();
     let mut says = says;
-    let (text, notice) = run_job(&mut says, screen, &[0.0], Language::Tr, None, |i| inputs.push(i));
+    let (text, notice) = run_job(&mut says, screen, &[0.0], Language::Tr, None, |i| {
+        inputs.push(i)
+    });
     (inputs, text, notice)
 }
 

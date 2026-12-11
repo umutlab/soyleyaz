@@ -3,9 +3,7 @@
 use super::context::{lock, notice_name, Context, EngineMsg};
 use super::{runtime, shortcuts, sync_autostart, tray};
 use crate::audio::capture::{list_microphones as microphones, Recording};
-use crate::config::{
-    save_settings, valid_shortcut, ModelId, Settings, MAX_DICTIONARY_BYTES,
-};
+use crate::config::{save_settings, valid_shortcut, ModelId, Settings, MAX_DICTIONARY_BYTES};
 use crate::history::Entry;
 use crate::models::catalog::{spec, vad_spec};
 use crate::models::download::{download, verify};

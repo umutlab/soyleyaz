@@ -1,8 +1,8 @@
 pub mod app;
 pub mod audio;
 pub mod config;
-pub mod history;
 pub mod controller;
+pub mod history;
 pub mod inject;
 pub mod models;
 pub mod paths;

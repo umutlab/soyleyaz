@@ -4,13 +4,16 @@ import { byId } from "./dom";
 import { renderHistory } from "./history";
 import { isKey, t, type Key } from "./i18n";
 import { api, type ModelId, type ModelStatus, type Settings } from "./ipc";
-import { canFinishSetup, shortcutFrom } from "./logic";
+import { canFinishSetup, serial, shortcutFrom } from "./logic";
 
 let settings: Settings;
 let models: ModelStatus[] = [];
 let downloading: ModelId | null = null;
 let testingMic = false;
 let capturing = false;
+let draft = false;
+let dictionaryTimer: number | undefined;
+const DICTIONARY_SAVE_MS = 400;
 
 const tr = (key: Key) => t(key, settings.ui_language);
 
@@ -18,17 +21,29 @@ function showError(error: unknown) {
   byId("error").textContent = isKey(error) ? tr(error) : String(error);
 }
 
+const queue = serial();
+
 /** Saves a changed copy; on failure the previous values stay on screen. */
-async function save(change: Partial<Settings>) {
-  const next = { ...settings, ...change };
-  try {
-    await api.setSettings(next);
-    settings = next;
-    byId("error").textContent = "";
-  } catch (error) {
-    showError(error);
-  }
-  render();
+function save(change: Partial<Settings>) {
+  // Built inside the queue so it includes whatever was saved just before.
+  return queue(async () => {
+    const next = { ...settings, ...change };
+    try {
+      await api.setSettings(next);
+      settings = next;
+      if (change.dictionary === byId<HTMLTextAreaElement>("dictionary").value) draft = false;
+      byId("error").textContent = "";
+    } catch (error) {
+      showError(error);
+    }
+    render();
+  });
+}
+
+/** Saves typed words without waiting for the box to lose focus. */
+function saveDictionary() {
+  window.clearTimeout(dictionaryTimer);
+  if (draft) void save({ dictionary: byId<HTMLTextAreaElement>("dictionary").value });
 }
 
 function renderTexts() {
@@ -62,9 +77,8 @@ function render() {
   byId<HTMLInputElement>("autostart").checked = settings.autostart;
   byId<HTMLInputElement>("unload_when_idle").checked = settings.unload_when_idle;
   byId<HTMLInputElement>("sounds").checked = settings.sounds;
-  // Do not overwrite what is being typed.
-  const dictionary = byId<HTMLTextAreaElement>("dictionary");
-  if (document.activeElement !== dictionary) dictionary.value = settings.dictionary;
+  // Unsaved typing, including after a failed save, is never overwritten.
+  if (!draft) byId<HTMLTextAreaElement>("dictionary").value = settings.dictionary;
   byId<HTMLSelectElement>("language").value = settings.language;
   byId<HTMLSelectElement>("ui_language").value = settings.ui_language;
   byId<HTMLSelectElement>("theme").value = settings.theme;
@@ -165,9 +179,13 @@ function bindControls() {
     row.querySelector("input")!.addEventListener("change", () => save({ model: id }));
     row.querySelector("button")!.addEventListener("click", () => modelAction(id));
   }
-  byId<HTMLTextAreaElement>("dictionary").addEventListener("change", (e) =>
-    save({ dictionary: (e.target as HTMLTextAreaElement).value }),
-  );
+  const dictionary = byId<HTMLTextAreaElement>("dictionary");
+  dictionary.addEventListener("input", () => {
+    draft = true;
+    window.clearTimeout(dictionaryTimer);
+    dictionaryTimer = window.setTimeout(saveDictionary, DICTIONARY_SAVE_MS);
+  });
+  dictionary.addEventListener("blur", saveDictionary);
   byId("history-clear").addEventListener("click", async () => {
     await api.clearHistory();
     await refreshHistory();
@@ -204,6 +222,7 @@ async function bindEvents() {
   await listen<string>("notice", ({ payload }) => showError(payload));
   // The window was closed: the backend already stopped the microphone.
   await listen("settings-hidden", () => {
+    saveDictionary();
     testingMic = false;
     capturing = false;
     byId<HTMLProgressElement>("mic-level").value = 0;

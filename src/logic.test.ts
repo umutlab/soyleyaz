@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { dictionaries, t } from "./i18n";
-import { canFinishSetup, formatTime, overlayView, shortcutFrom } from "./logic";
+import { canFinishSetup, formatTime, overlayView, shortcutFrom, serial } from "./logic";
 
 const keys = (over: Partial<KeyboardEvent>) =>
   ({ ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, code: "", ...over });
@@ -40,6 +40,22 @@ describe("shortcutFrom paste keys", () => {
     expect(shortcutFrom(keys({ ctrlKey: true, shiftKey: true, code: "KeyV" }))).toBe(
       "Ctrl+Shift+V",
     );
+  });
+});
+
+describe("serial", () => {
+  test("a later task waits for the earlier one, even if it fails", async () => {
+    const run = serial();
+    const order: string[] = [];
+    const first = run(async () => {
+      await new Promise((done) => setTimeout(done, 10));
+      order.push("first");
+      throw new Error("x");
+    });
+    const second = run(async () => void order.push("second"));
+    await expect(first).rejects.toThrow("x");
+    await second;
+    expect(order).toEqual(["first", "second"]);
   });
 });
 

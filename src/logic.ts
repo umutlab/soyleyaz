@@ -6,6 +6,16 @@ type KeyChord = Pick<KeyboardEvent, "ctrlKey" | "shiftKey" | "altKey" | "metaKey
 const NAMED_KEYS = ["Space", "Insert", "Home", "End", "PageUp", "PageDown"];
 
 /** A shortcut string the app can register, or null if it would be unusable. */
+/** Runs async tasks one after another, so a slow one cannot be overtaken. */
+export function serial() {
+  let tail: Promise<unknown> = Promise.resolve();
+  return <T>(task: () => Promise<T>): Promise<T> => {
+    const result = tail.then(task);
+    tail = result.catch(() => {});
+    return result;
+  };
+}
+
 export function shortcutFrom(e: KeyChord): string | null {
   const isFunctionKey = /^F([1-9]|1\d|2[0-4])$/.test(e.code);
   const letter = /^(?:Key([A-Z])|Digit(\d))$/.exec(e.code);

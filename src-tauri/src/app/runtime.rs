@@ -59,10 +59,18 @@ impl Recorder for Mic {
     }
 
     fn stop(&mut self) -> Captured {
-        self.recording
+        let captured = self
+            .recording
             .take()
             .map(Recording::stop)
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if !self.context.settings().sounds {
+            return captured;
+        }
+        Captured {
+            pcm: sound::mute_start_tone(captured.pcm),
+            ..captured
+        }
     }
 }
 
