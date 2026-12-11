@@ -19,6 +19,10 @@ rubato = "5.1.1"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 sha2 = "0.11.3"
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-autostart = "2"
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-single-instance = "2"
 whisper-rs = { version = "0.16.0", features = ["vulkan"] }
 windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Security", "Win32_System_DataExchange"] }
 
@@ -26,3 +30,6 @@ windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Input
 hound = "3.5.1"
 tempfile = "3.27.0"
 tiny_http = "0.12.0"
+
+[build-dependencies]
+tauri-build = "2"

@@ -1,0 +1,163 @@
+//! Turns state machine effects into calls on the microphone, hotkeys, UI and worker.
+
+use crate::audio::capture::Captured;
+use crate::config::Language;
+use crate::inject::{inject, Desktop, Outcome};
+use crate::state::{step, Effect, Input, Machine, Phase, MAX_RECORDING_MS};
+use crate::transcribe::Transcriber;
+use anyhow::Result;
+use serde::Serialize;
+
+pub trait Recorder {
+    fn start(&mut self) -> Result<()>;
+    fn stop(&mut self) -> Captured;
+}
+
+pub trait Host {
+    fn grab_escape(&mut self, grab: bool);
+    fn emit(&mut self, event: UiEvent);
+    /// `false` while the model is missing, so no speech gets recorded and lost.
+    fn model_ready(&mut self) -> bool;
+    /// Hands audio to the transcription thread, which reports back with inputs.
+    fn submit(&mut self, pcm: Vec<f32>);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(tag = "state", content = "notice", rename_all = "kebab-case")]
+pub enum UiEvent {
+    Idle,
+    Listening,
+    Transcribing,
+    Paused,
+    Notice(NoticeKind),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum NoticeKind {
+    NoMicrophone,
+    MicrophoneLost,
+    ModelMissing,
+    ModelFailed,
+    CopiedOnly,
+    ShortcutTaken,
+    TranscribeFailed,
+}
+
+pub struct Controller<R: Recorder, H: Host> {
+    machine: Machine,
+    recorder: R,
+    host: H,
+}
+
+impl<R: Recorder, H: Host> Controller<R, H> {
+    pub fn new(recorder: R, host: H) -> Self {
+        Self {
+            machine: Machine::default(),
+            recorder,
+            host,
+        }
+    }
+
+    pub fn handle(&mut self, input: Input, now_ms: u64) {
+        let before = ui_state(self.machine.phase);
+        self.apply(input, now_ms);
+        let after = ui_state(self.machine.phase);
+        if before != after {
+            self.host.emit(after);
+        }
+    }
+
+    /// Call periodically; ends a recording that reached the time limit.
+    pub fn tick(&mut self, now_ms: u64) {
+        if let Phase::Recording { since_ms, .. } = self.machine.phase {
+            if now_ms.saturating_sub(since_ms) >= MAX_RECORDING_MS {
+                self.handle(Input::TimeLimit, now_ms);
+            }
+        }
+    }
+
+    fn apply(&mut self, input: Input, now_ms: u64) {
+        let (machine, effects) = step(self.machine, input, now_ms);
+        self.machine = machine;
+        for effect in effects {
+            match effect {
+                Effect::StartCapture => {
+                    if let Some(notice) = self.start_capture() {
+                        self.host.emit(UiEvent::Notice(notice));
+                        self.apply(Input::Failed, now_ms);
+                        return;
+                    }
+                }
+                Effect::StopAndTranscribe => self.finish_capture(),
+                Effect::DiscardCapture => {
+                    self.recorder.stop();
+                }
+                Effect::GrabEscape => self.host.grab_escape(true),
+                Effect::ReleaseEscape => self.host.grab_escape(false),
+            }
+        }
+    }
+
+    fn start_capture(&mut self) -> Option<NoticeKind> {
+        if !self.host.model_ready() {
+            return Some(NoticeKind::ModelMissing);
+        }
+        self.recorder
+            .start()
+            .err()
+            .map(|_| NoticeKind::NoMicrophone)
+    }
+
+    fn finish_capture(&mut self) {
+        let captured = self.recorder.stop();
+        if captured.device_lost {
+            self.host
+                .emit(UiEvent::Notice(NoticeKind::MicrophoneLost));
+        }
+        self.host.submit(captured.pcm);
+    }
+}
+
+fn ui_state(phase: Phase) -> UiEvent {
+    match phase {
+        Phase::Idle => UiEvent::Idle,
+        Phase::Recording { .. } => UiEvent::Listening,
+        Phase::Transcribing | Phase::Injecting => UiEvent::Transcribing,
+        Phase::Paused => UiEvent::Paused,
+    }
+}
+
+/// Transcribes and inserts one recording. `report` feeds the state machine.
+pub fn run_job(
+    transcriber: &mut dyn Transcriber,
+    desktop: &mut impl Desktop,
+    pcm: &[f32],
+    language: Language,
+    mut report: impl FnMut(Input),
+) -> (Option<String>, Option<NoticeKind>) {
+    let Ok(text) = transcriber.transcribe(pcm, language) else {
+        report(Input::Failed);
+        return (None, Some(NoticeKind::TranscribeFailed));
+    };
+    report(Input::Transcribed);
+    if text.is_empty() {
+        report(Input::Injected);
+        return (None, None);
+    }
+    match inject(desktop, &text) {
+        Ok(outcome) => {
+            report(Input::Injected);
+            let notice = (outcome == Outcome::LeftOnClipboard).then_some(NoticeKind::CopiedOnly);
+            (Some(text), notice)
+        }
+        // The text is still returned so the tray can copy it.
+        Err(_) => {
+            report(Input::Failed);
+            (Some(text), Some(NoticeKind::TranscribeFailed))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;
