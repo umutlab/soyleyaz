@@ -22,6 +22,7 @@ söylediklerin noktalamasıyla birlikte o an açık olan pencereye yazılsın.
 
 - 64 bit Windows 10 veya 11 ve Vulkan destekli ekran kartı sürücüsü.
 - WebView2 (güncel Windows'ta vardır).
+- AVX2 destekli işlemci (Intel 2013, AMD 2015 ve sonrası).
 - Büyük model için yaklaşık 600 MB, küçük model için 190 MB disk alanı.
 
 RTX 3050 ile büyük modelde 10 saniyelik kayıt yaklaşık 1 saniyede yazıya çevrilir.

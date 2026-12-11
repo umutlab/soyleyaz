@@ -22,6 +22,7 @@ punctuation included, appears in whatever window has focus.
 
 - Windows 10 or 11, 64-bit, with a graphics driver that provides Vulkan.
 - WebView2 (already part of current Windows).
+- A processor with AVX2 (Intel 2013 or newer, AMD 2015 or newer).
 - About 600 MB of disk for the large model, 190 MB for the small one.
 
 On an RTX 3050 a 10 second recording is transcribed in about 1 second with the large model.

@@ -239,6 +239,8 @@ async function bindEvents() {
     await refreshModels();
   });
   await listen("history-changed", refreshHistory);
+  // A damaged model was set aside; offer the download again.
+  await listen("models-changed", refreshModels);
   // A completed check, manual or daily, makes an old failure message wrong.
   await listen("update-changed", async () => {
     checked = null;

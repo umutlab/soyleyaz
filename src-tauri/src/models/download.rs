@@ -38,6 +38,15 @@ pub fn verify(path: &Path, spec: &ModelSpec) -> Result<()> {
     Ok(())
 }
 
+/// A file that fails the check is renamed, so the app stops counting it as
+/// downloaded and the settings window offers to fetch it again.
+pub fn verify_or_set_aside(path: &Path, spec: &ModelSpec) -> Result<()> {
+    verify(path, spec).inspect_err(|_| {
+        // Best effort: the load fails either way.
+        let _ = std::fs::rename(path, path.with_extension("bin.bad"));
+    })
+}
+
 pub fn download(
     spec: &ModelSpec,
     dir: &Path,
@@ -169,5 +178,21 @@ mod tests {
         std::fs::write(&path, b"hell").unwrap();
         let spec = serve(BODY, BODY_SHA, 5);
         assert!(verify(&path, &spec).is_err());
+    }
+
+    #[test]
+    fn a_damaged_model_is_set_aside_so_it_can_be_downloaded_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("model.bin");
+        std::fs::write(&path, b"broken").unwrap();
+        let spec = ModelSpec {
+            file: "model.bin",
+            url: "",
+            bytes: 6,
+            sha256: "0000",
+        };
+        assert!(verify_or_set_aside(&path, &spec).is_err());
+        assert!(!path.exists());
+        assert!(dir.path().join("model.bin.bad").exists());
     }
 }

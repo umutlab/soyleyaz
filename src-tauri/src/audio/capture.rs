@@ -140,7 +140,9 @@ where
         },
         move |error: cpal::Error| {
             use cpal::ErrorKind as K;
-            if matches!(error.kind(), K::DeviceNotAvailable | K::StreamInvalidated) {
+            // "Invalidated" also arrives when the Windows default device
+            // changes, while this stream keeps capturing.
+            if matches!(error.kind(), K::DeviceNotAvailable) {
                 lost.store(true, Ordering::SeqCst);
             }
         },

@@ -29,6 +29,33 @@ fn native_lock() -> MutexGuard<'static, ()> {
     NATIVE.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// A run can fail for good, say after a driver reset. The engine is then built
+/// again and the same speech tried once more, so a long dictation is not lost.
+pub struct Recovering<'a, E, F> {
+    pub engine: &'a mut Option<E>,
+    pub reload: F,
+}
+
+impl<E: Transcriber, F: FnMut() -> Option<E> + Send> Transcriber for Recovering<'_, E, F> {
+    fn transcribe(
+        &mut self,
+        pcm: &[f32],
+        language: Language,
+        hint: Option<&str>,
+    ) -> Result<String> {
+        let once = |engine: &mut Option<E>| {
+            let ready = engine.as_mut().context("no speech model")?;
+            ready.transcribe(pcm, language, hint)
+        };
+        once(self.engine).or_else(|_| {
+            // Freed first so two models never sit in video memory.
+            drop(self.engine.take());
+            *self.engine = (self.reload)();
+            once(self.engine).inspect_err(|_| *self.engine = None)
+        })
+    }
+}
+
 pub struct WhisperEngine {
     // The state keeps the model context alive and is reused between runs.
     state: WhisperState,
@@ -156,7 +183,12 @@ pub fn clean_text(raw: &str) -> String {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     let wraps =
         |open: char, close: char| text.len() > 1 && text.starts_with(open) && text.ends_with(close);
-    if wraps('(', ')') || wraps('*', '*') || text.chars().all(|c| c == '♪' || c == ' ') {
+    // "(a) or (b)" starts and ends with brackets but is speech.
+    let one_pair = text.matches('(').count() == 1;
+    if (one_pair && wraps('(', ')'))
+        || wraps('*', '*')
+        || text.chars().all(|c| c == '♪' || c == ' ')
+    {
         return String::new();
     }
     text
@@ -228,5 +260,52 @@ mod tests {
                 assert!(text.contains("weather") || text.contains("hava"), "{text}");
             }
         }
+    }
+
+    struct Fake(Result<&'static str, &'static str>);
+
+    impl Transcriber for Fake {
+        fn transcribe(&mut self, _: &[f32], _: Language, _: Option<&str>) -> Result<String> {
+            self.0.map(str::to_owned).map_err(anyhow::Error::msg)
+        }
+    }
+
+    fn recover(first: Fake, reloaded: Option<Fake>) -> (Option<String>, u32, bool) {
+        let mut engine = Some(first);
+        let mut reloaded = reloaded;
+        let mut loads = 0;
+        let text = Recovering {
+            engine: &mut engine,
+            reload: || {
+                loads += 1;
+                reloaded.take()
+            },
+        }
+        .transcribe(&[], Language::Tr, None)
+        .ok();
+        (text, loads, engine.is_some())
+    }
+
+    #[test]
+    fn a_working_engine_is_not_reloaded() {
+        assert_eq!(recover(Fake(Ok("a")), None), (Some("a".into()), 0, true));
+    }
+
+    #[test]
+    fn a_broken_engine_is_replaced_and_the_same_speech_tried_again() {
+        let result = recover(Fake(Err("device lost")), Some(Fake(Ok("a"))));
+        assert_eq!(result, (Some("a".into()), 1, true));
+    }
+
+    #[test]
+    fn an_engine_that_fails_twice_is_not_kept() {
+        let result = recover(Fake(Err("x")), Some(Fake(Err("x"))));
+        assert_eq!(result, (None, 1, false));
+    }
+
+    #[test]
+    fn brackets_around_parts_of_speech_do_not_erase_it() {
+        assert_eq!(clean_text("(a) veya (b)"), "(a) veya (b)");
+        assert_eq!(clean_text("(müzik çalıyor)"), "");
     }
 }

@@ -5,9 +5,9 @@ use super::overlay;
 use crate::controller::{run_job, NoticeKind, UiEvent};
 use crate::inject::win::WinDesktop;
 use crate::models::catalog::{spec, vad_spec};
-use crate::models::download::verify;
+use crate::models::download::{verify, verify_or_set_aside};
 use crate::state::Input;
-use crate::transcribe::{load_with_fallback, WhisperEngine};
+use crate::transcribe::{load_with_fallback, Recovering, WhisperEngine};
 use crate::vocabulary;
 use anyhow::Result;
 use std::fs::{File, OpenOptions};
@@ -34,10 +34,18 @@ fn load(app: &AppHandle, context: &Context) -> Result<WhisperEngine> {
     let vad = vad_spec();
     let model_path = context.paths.models_dir.join(model.file);
     let vad_path = context.paths.models_dir.join(vad.file);
-    let _held = (hold(&model_path)?, hold(&vad_path)?);
-    // A damaged or swapped file must never reach the native parser.
-    verify(&model_path, model)?;
-    verify(&vad_path, vad)?;
+    // A damaged or swapped file must never reach the native parser. The files
+    // stay locked against writers from the check until they are parsed.
+    let held = (hold(&model_path)?, hold(&vad_path)?);
+    let checked = verify(&model_path, model).and_then(|()| verify(&vad_path, vad));
+    if let Err(error) = checked {
+        // An open handle would block the rename.
+        drop(held);
+        let _ = verify_or_set_aside(&model_path, model);
+        let _ = verify_or_set_aside(&vad_path, vad);
+        let _ = app.emit_to("settings", "models-changed", ());
+        return Err(error);
+    }
     let (engine, gpu) = load_with_fallback(&model_path, &vad_path)?;
     if !gpu {
         overlay::show_event(app, context, UiEvent::Notice(NoticeKind::GpuUnavailable));
@@ -68,7 +76,7 @@ pub fn run(app: AppHandle, context: Arc<Context>, messages: Receiver<EngineMsg>)
                 if engine.is_none() {
                     engine = load_or_notify(&app, &context);
                 }
-                let Some(ready) = engine.as_mut() else {
+                if engine.is_none() {
                     // A model that failed to load has already been reported.
                     if !context.model_ready() {
                         let missing = UiEvent::Notice(NoticeKind::ModelMissing);
@@ -76,11 +84,15 @@ pub fn run(app: AppHandle, context: Arc<Context>, messages: Receiver<EngineMsg>)
                     }
                     let _ = context.inputs.send(Input::Failed);
                     continue;
-                };
+                }
                 let settings = context.settings();
                 let hint = vocabulary::prompt(&settings.dictionary);
+                let mut recovering = Recovering {
+                    engine: &mut engine,
+                    reload: || load_or_notify(&app, &context),
+                };
                 let (text, notice) = run_job(
-                    ready,
+                    &mut recovering,
                     &mut desktop,
                     &pcm,
                     settings.language,

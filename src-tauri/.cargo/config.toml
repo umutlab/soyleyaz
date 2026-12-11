@@ -7,3 +7,10 @@ rustflags = ["-C", "target-feature=+crt-static"]
 [env]
 DIKTE_REPO = "umutlab/soyleyaz"
 DIKTE_REPO_ID = "1492746581"
+# whisper.cpp would otherwise be tuned for the processor of the PC that builds
+# it, and crash on older ones. The result needs AVX2 (2013 and later).
+GGML_NATIVE = "OFF"
+GGML_AVX = "ON"
+GGML_AVX2 = "ON"
+GGML_FMA = "ON"
+GGML_F16C = "ON"
