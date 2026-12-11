@@ -1,5 +1,6 @@
 //! Local Whisper transcription. Voice activity detection stops hallucinations on silence.
 
+use crate::audio::resample::TARGET_RATE;
 use crate::config::Language;
 use anyhow::{Context, Result};
 use std::path::Path;
@@ -48,7 +49,19 @@ impl WhisperEngine {
             .context("could not start the speech model")?;
         let vad = WhisperVadContext::new(vad, WhisperVadContextParams::default())
             .context("could not load the voice detection model")?;
-        Ok(Self { state, vad })
+        let mut engine = Self { state, vad };
+        engine.warm_up()?;
+        Ok(engine)
+    }
+
+    /// The first GPU run compiles shaders and can take many seconds; pay that at
+    /// load time instead of on the user's first dictation.
+    fn warm_up(&mut self) -> Result<()> {
+        let silence = vec![0.0; TARGET_RATE as usize];
+        self.state
+            .full(full_params(Language::En), &silence)
+            .context("the speech model failed to run")?;
+        Ok(())
     }
 
     fn has_speech(&mut self, pcm: &[f32]) -> Result<bool> {
