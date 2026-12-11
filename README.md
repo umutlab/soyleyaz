@@ -11,6 +11,8 @@ punctuation included, appears in whatever window has focus.
   No account, no API key, no telemetry.
 - `Ctrl+Shift+Space`: hold while speaking, or tap once and tap again. `Esc` cancels.
 - Lives in the notification area and can start with Windows.
+- Personal dictionary for names and terms, start and stop sounds, and a list of recent
+  dictations kept in memory only.
 - Turkish and English interface; Turkish, English or automatic speech language.
 - Installer and portable editions.
 

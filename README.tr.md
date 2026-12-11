@@ -11,6 +11,8 @@ söylediklerin noktalamasıyla birlikte o an açık olan pencereye yazılsın.
   yapılır. Hesap, API anahtarı ve telemetri yok.
 - `Ctrl+Shift+Space`: basılı tutup konuş ya da bir kez bas, bitince tekrar bas. `Esc` iptal eder.
 - Saatin yanında arka planda durur, Windows ile birlikte başlayabilir.
+- Adlar ve terimler için kişisel sözlük, başlama ve bitiş sesi ve yalnızca bellekte tutulan
+  son metinler listesi.
 - Türkçe ve İngilizce arayüz; Türkçe, İngilizce ya da otomatik konuşma dili.
 - Kurulumlu ve taşınabilir sürüm.
 
