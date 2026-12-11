@@ -171,7 +171,7 @@ pub fn run_job(
         // The text is still returned so the tray can copy it.
         Err(_) => {
             report(Input::Failed);
-            (Some(text), Some(NoticeKind::TranscribeFailed))
+            (Some(text), Some(NoticeKind::NotInserted))
         }
     }
 }

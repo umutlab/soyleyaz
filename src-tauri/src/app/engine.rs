@@ -69,7 +69,11 @@ pub fn run(app: AppHandle, context: Arc<Context>, messages: Receiver<EngineMsg>)
                     engine = load_or_notify(&app, &context);
                 }
                 let Some(ready) = engine.as_mut() else {
-                    overlay::show_event(&app, &context, UiEvent::Notice(NoticeKind::ModelMissing));
+                    // A model that failed to load has already been reported.
+                    if !context.model_ready() {
+                        let missing = UiEvent::Notice(NoticeKind::ModelMissing);
+                        overlay::show_event(&app, &context, missing);
+                    }
                     let _ = context.inputs.send(Input::Failed);
                     continue;
                 };

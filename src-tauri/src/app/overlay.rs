@@ -84,9 +84,16 @@ pub fn show_event(app: &AppHandle, context: &Context, event: UiEvent) {
     }
 }
 
+fn notice_active(until: Option<Instant>, now: Instant) -> bool {
+    until.is_some_and(|until| now < until)
+}
+
+pub fn showing_notice(context: &Context) -> bool {
+    notice_active(*lock(&context.notice_until), Instant::now())
+}
+
 pub fn hide_when_done(app: &AppHandle, context: &Context) {
-    let showing_notice = lock(&context.notice_until).is_some_and(|until| Instant::now() < until);
-    if showing_notice || !context.idle.load(Ordering::SeqCst) {
+    if showing_notice(context) || !context.idle.load(Ordering::SeqCst) {
         return;
     }
     set_visible(app, false);
@@ -104,4 +111,17 @@ fn set_visible(app: &AppHandle, visible: bool) {
     let command = if visible { SW_SHOWNOACTIVATE } else { SW_HIDE };
     // SAFETY: the handle belongs to a window this app keeps alive.
     let _ = unsafe { ShowWindowAsync(HWND(handle.0), command) };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_notice_stops_being_on_screen_when_its_time_is_up() {
+        let now = Instant::now();
+        assert!(notice_active(Some(now + Duration::from_secs(1)), now));
+        assert!(!notice_active(Some(now), now));
+        assert!(!notice_active(None, now));
+    }
 }

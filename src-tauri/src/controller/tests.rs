@@ -137,10 +137,14 @@ impl Transcriber for Says {
 struct Screen {
     pasted: u32,
     elevated: bool,
+    fail_typing: bool,
 }
 
 impl Desktop for Screen {
     fn clipboard(&mut self) -> Result<ClipContent> {
+        if self.fail_typing {
+            anyhow::bail!("the clipboard is busy");
+        }
         Ok(ClipContent::Empty)
     }
     fn set_clipboard_private(&mut self, _: &str) -> Result<()> {
@@ -154,6 +158,9 @@ impl Desktop for Screen {
         Ok(())
     }
     fn type_text(&mut self, _: &str) -> Result<()> {
+        if self.fail_typing {
+            anyhow::bail!("blocked");
+        }
         Ok(())
     }
     fn modifiers_down(&mut self) -> bool {
@@ -238,4 +245,15 @@ fn reports_recording_and_paused() {
     c.handle(Input::KeyUp, 900);
     c.handle(Input::TogglePause, 950);
     assert!(!c.is_recording() && !c.is_paused(), "ignored while busy");
+}
+
+#[test]
+fn a_failed_insert_is_not_reported_as_a_failed_transcription() {
+    let mut screen = Screen {
+        fail_typing: true,
+        ..Screen::default()
+    };
+    let (_, text, notice) = job(Says(Ok("merhaba")), &mut screen);
+    assert_eq!(text.as_deref(), Some("merhaba"));
+    assert_eq!(notice, Some(NoticeKind::NotInserted));
 }

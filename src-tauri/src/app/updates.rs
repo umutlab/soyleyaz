@@ -16,7 +16,7 @@ const QUIET_POLL: Duration = Duration::from_secs(2);
 
 /// Dictation and its messages come first.
 fn announce(app: &AppHandle, context: &Context) {
-    while !context.idle.load(Ordering::SeqCst) || lock(&context.notice_until).is_some() {
+    while !context.idle.load(Ordering::SeqCst) || overlay::showing_notice(context) {
         std::thread::sleep(QUIET_POLL);
     }
     overlay::show_event(app, context, UiEvent::Notice(NoticeKind::UpdateAvailable));
