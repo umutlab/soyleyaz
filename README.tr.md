@@ -1,0 +1,49 @@
+# Dikte
+
+Windows için internetsiz çalışan dikte uygulaması. Kısayolu basılı tut, konuş;
+söylediklerin noktalamasıyla birlikte o an açık olan pencereye yazılsın.
+
+[English](README.md)
+
+## Özellikler
+
+- Ses tanıma [whisper.cpp](https://github.com/ggml-org/whisper.cpp) ile kendi bilgisayarında
+  yapılır. Hesap, API anahtarı ve telemetri yok.
+- `Ctrl+Shift+Space`: basılı tutup konuş ya da bir kez bas, bitince tekrar bas. `Esc` iptal eder.
+- Saatin yanında arka planda durur, Windows ile birlikte başlayabilir.
+- Türkçe ve İngilizce arayüz; Türkçe, İngilizce ya da otomatik konuşma dili.
+- Kurulumlu ve taşınabilir sürüm.
+
+## Gereksinimler
+
+- 64 bit Windows 10 veya 11 ve Vulkan destekli ekran kartı sürücüsü.
+- WebView2 (güncel Windows'ta vardır).
+- Büyük model için yaklaşık 600 MB, küçük model için 190 MB disk alanı.
+
+RTX 3050 ile büyük modelde 10 saniyelik kayıt yaklaşık 1 saniyede yazıya çevrilir.
+
+## Kurulum
+
+- **Setup:** `Dikte_<sürüm>_x64-setup.exe` dosyasını çalıştır. Yönetici yetkisi gerekmez.
+- **Portable:** zip'i aç, `dikte.exe` dosyasını çalıştır. Ayarlar ve modeller `data` klasöründe kalır.
+
+Dosyalar imzalı olmadığı için Windows SmartScreen ilk açılışta uyarabilir.
+Dikte etmeden önce ayarlar penceresinden bir model indir.
+
+## Gizlilik
+
+Ses yalnızca bellekte tutulur, diske yazılmaz. Tek internet erişimi Hugging Face'ten
+model indirmedir; HTTPS üzerinden yapılır ve sabit SHA-256 ile doğrulanır.
+
+## Sınırlar
+
+- Windows, normal bir programın yönetici olarak çalışan bir pencereye yazmasına izin
+  vermez. Bu durumda metin panoda bırakılır.
+- Yapıştırmadan sonra eski pano metnin geri yüklenir. Panoda başka bir şey varsa
+  (resim, dosya, biçimli metin) panoya dokunulmaz, metin karakter karakter yazılır.
+
+Derleme adımları için [English README](README.md#build).
+
+## Lisans
+
+[MIT](LICENSE)
