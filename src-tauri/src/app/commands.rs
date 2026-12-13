@@ -75,11 +75,12 @@ pub fn set_settings(app: AppHandle, context: Shared, settings: Settings) -> Resu
         return Err("save-failed".into());
     }
     context.replace_settings(settings.clone());
-    // Registered only once the user has finished setup or changed the switch.
-    if settings.onboarded && (!old.onboarded || settings.autostart != old.autostart) {
+    // The switch is an explicit choice and applies at once. Otherwise the entry
+    // is written as soon as setup is finished.
+    if settings.autostart != old.autostart {
         autostart::sync(&app, settings.autostart);
-    } else if !settings.autostart && old.autostart {
-        autostart::sync(&app, false);
+    } else if settings.onboarded && !old.onboarded {
+        autostart::ensure(&app, settings.autostart, true, context.paths.portable);
     }
     if settings.ui_language != old.ui_language {
         let _ = tray::relabel(&app, &context);
@@ -244,6 +245,13 @@ pub fn download_model(app: AppHandle, context: Shared, id: ModelId) -> Result<()
         *lock(&context.download) = None;
         if ok {
             let _ = context.engine.send(EngineMsg::Reload);
+            // The app can dictate now; start it with Windows as the setting says.
+            autostart::ensure(
+                &app,
+                context.settings().autostart,
+                context.model_ready(),
+                context.paths.portable,
+            );
         }
         let cancelled = cancel.load(Ordering::SeqCst);
         let _ = app.emit_to(SETTINGS_WINDOW, "download-done", (ok, cancelled));

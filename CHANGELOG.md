@@ -1,3 +1,12 @@
+# SöyleYaz 0.2.1
+
+- Fixed: the app did not start with Windows when the optional "finish setup" step was skipped.
+  It now registers itself as soon as a speech model is installed, and repairs a missing entry on
+  every launch. Turning it off in Task Manager is still respected.
+- At login the app now stays in the notification area once it can dictate, instead of opening
+  its window because setup was not marked finished.
+- A portable copy no longer takes over the installed copy's startup entry.
+
 # SöyleYaz 0.2.0
 
 - Added a dictation workspace, live level meter, a new icon and a midnight theme.

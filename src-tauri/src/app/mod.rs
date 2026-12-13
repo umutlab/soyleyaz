@@ -78,14 +78,15 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     start_threads(&handle, &context, input_rx, engine_rx);
     updates::run_daily(handle.clone(), context.clone());
     register_shortcut(&handle, &context, &settings);
-    // Only refreshes the path of an entry that exists and is enabled, so a
-    // "disabled" choice made in Task Manager is respected.
-    if settings.onboarded && settings.autostart && autostart::is_enabled(&handle) {
-        autostart::sync(&handle, true);
-    }
+    // Finishing setup is optional: a downloaded model is enough to dictate.
+    let usable = settings.onboarded || context.model_ready();
+    // Also repairs an entry that is missing, for example after setup was left
+    // unfinished or an uninstall removed it. Task Manager's choice is respected.
+    autostart::ensure(&handle, settings.autostart, usable, context.paths.portable);
 
+    // At login a usable app stays in the tray instead of opening its window.
     let at_login = std::env::args().any(|a| a == autostart::FLAG);
-    if !settings.onboarded || !at_login {
+    if !usable || !at_login {
         show_settings(&handle);
     }
     Ok(())

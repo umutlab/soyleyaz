@@ -949,7 +949,7 @@ dependencies = [
 
 [[package]]
 name = "dikte"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "arboard",
@@ -970,6 +970,7 @@ dependencies = [
  "tiny_http",
  "whisper-rs",
  "windows 0.101.0",
+ "windows-registry",
 ]
 
 [[package]]
