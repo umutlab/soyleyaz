@@ -17,8 +17,8 @@ use windows::Win32::System::Threading::{
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS,
-    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN,
-    VK_SHIFT, VK_V,
+    KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, VIRTUAL_KEY, VK_CONTROL, VK_LWIN, VK_MENU, VK_RETURN,
+    VK_RWIN, VK_SHIFT, VK_V,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetForegroundWindow, GetWindowThreadProcessId, SendMessageTimeoutW, SMTO_ABORTIFHUNG, WM_NULL,
@@ -171,13 +171,22 @@ impl Desktop for WinDesktop {
 
     fn type_text(&mut self, text: &str) -> Result<()> {
         let none = VIRTUAL_KEY(0);
-        let inputs: Vec<INPUT> = text
+        // Many programs ignore a Unicode line feed; a real Enter key works everywhere.
+        let normalised = text.replace("\r\n", "\n").replace('\r', "\n");
+        let inputs: Vec<INPUT> = normalised
             .encode_utf16()
             .flat_map(|unit| {
-                [
-                    key(none, unit, KEYEVENTF_UNICODE),
-                    key(none, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
-                ]
+                if unit == u16::from(b'\n') {
+                    [
+                        key(VK_RETURN, 0, KEYBD_EVENT_FLAGS(0)),
+                        key(VK_RETURN, 0, KEYEVENTF_KEYUP),
+                    ]
+                } else {
+                    [
+                        key(none, unit, KEYEVENTF_UNICODE),
+                        key(none, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
+                    ]
+                }
             })
             .collect();
         send(&inputs)

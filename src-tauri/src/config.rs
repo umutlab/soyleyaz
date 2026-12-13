@@ -4,6 +4,8 @@ use serde::{Deserialize, Serialize};
 use std::io::{self, Write};
 use std::path::Path;
 
+const MAX_SETTINGS_BYTES: u64 = 1024 * 1024;
+
 pub const DEFAULT_SHORTCUT: &str = "Ctrl+Shift+Space";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -30,6 +32,7 @@ pub enum Theme {
     System,
     Light,
     Dark,
+    Midnight,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -123,8 +126,11 @@ pub fn first_run_aware(path: &Path, portable: bool) -> Settings {
 
 /// Never fails: a missing file gives defaults, a corrupt one is kept as `.bak`.
 pub fn load_settings(path: &Path) -> Settings {
-    let Ok(bytes) = std::fs::read(path) else {
-        return Settings::default();
+    let bytes = match crate::paths::read_capped(path, MAX_SETTINGS_BYTES) {
+        Ok(bytes) => bytes,
+        // An oversized file is treated like a corrupt one below.
+        Err(e) if e.kind() == io::ErrorKind::InvalidData => Vec::new(),
+        Err(_) => return Settings::default(),
     };
     let settings: Settings = serde_json::from_slice(&bytes).unwrap_or_else(|_| {
         // Best effort: the defaults still work if the backup cannot be written.
@@ -197,6 +203,14 @@ mod tests {
         assert_eq!(load_settings(&path), Settings::default());
         let bak = path.with_extension("json.bak");
         assert_eq!(std::fs::read_to_string(bak).unwrap(), "{not json");
+    }
+
+    #[test]
+    fn oversized_file_is_set_aside() {
+        let big = " ".repeat(MAX_SETTINGS_BYTES as usize + 1);
+        let (_d, path) = file(Some(&big));
+        assert_eq!(load_settings(&path), Settings::default());
+        assert!(path.with_extension("json.bak").exists());
     }
 
     #[test]

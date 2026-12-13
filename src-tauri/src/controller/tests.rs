@@ -42,7 +42,7 @@ impl Host for App {
     fn model_ready(&mut self) -> bool {
         !self.model_missing
     }
-    fn submit(&mut self, pcm: Vec<f32>) {
+    fn submit(&mut self, pcm: Vec<f32>, _preview: bool) {
         self.jobs.push(pcm);
     }
 }
@@ -63,6 +63,17 @@ fn hold_cycle_records_and_submits() {
     c.handle(Input::Transcribed, 950);
     c.handle(Input::Injected, 999);
     assert_eq!(c.host.events.last(), Some(&UiEvent::Idle));
+}
+
+#[test]
+fn tap_during_a_slow_microphone_start_still_latches() {
+    let mut c = controller(Mic::default(), App::default());
+    c.handle(Input::KeyDown, 0);
+    // The microphone took 900 ms to open; the release was queued meanwhile.
+    c.restart_clock(900);
+    c.handle(Input::KeyUp, 950);
+    assert!(c.is_recording());
+    assert!(c.host.jobs.is_empty());
 }
 
 #[test]
@@ -187,6 +198,41 @@ fn job(says: Says, screen: &mut Screen) -> JobResult {
         inputs.push(i)
     });
     (inputs, text, notice)
+}
+
+#[test]
+fn hiding_only_discards_a_dashboard_recording() {
+    let mut c = controller(Mic::default(), App::default());
+    c.handle(Input::Preview, 0);
+    assert!(c.preview && c.is_recording());
+    c.handle(Input::HidePreview, 80);
+    assert!(!c.is_recording() && c.host.jobs.is_empty());
+    c.handle(Input::KeyDown, 90);
+    c.handle(Input::HidePreview, 100);
+    assert!(!c.preview && c.is_recording());
+    c.handle(Input::KeyUp, 1000);
+    assert_eq!(c.host.jobs.len(), 1);
+}
+
+#[test]
+fn preview_never_types_or_changes_clipboard() {
+    let mut screen = Screen {
+        fail_typing: true,
+        ..Screen::default()
+    };
+    let mut inputs = Vec::new();
+    let result = run_job_with_preview(
+        true,
+        &mut Says(Ok("Özel")),
+        &mut screen,
+        &[0.0],
+        Language::Tr,
+        None,
+        |i| inputs.push(i),
+    );
+    assert_eq!(result, (Some("Özel".into()), None));
+    assert_eq!(inputs, [Input::Transcribed, Input::Injected]);
+    assert_eq!(screen.pasted, 0);
 }
 
 #[test]

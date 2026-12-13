@@ -1,0 +1,32 @@
+#writing .w-editor, #writing .w-editor section, #writing .w-field { display: grid; gap: .7rem; min-width: 0; }
+#writing .w-editor h2, #writing .hint { margin: 0; }
+#writing .w-line, #writing .w-check, #writing .w-bar { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+#writing .w-line select, #writing .w-line h2 { flex: 1; min-width: 7rem; }
+#writing .w-field { gap: .25rem; font-size: .91rem; }
+#writing .w-field input {
+  min-width: 0;
+  width: 100%;
+  font: inherit;
+  padding: .55rem .75rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+#writing .w-columns, #writing .w-rule { display: grid; gap: .65rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+#writing .w-rule { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; align-items: end; }
+#writing .w-bar {
+  justify-content: flex-end;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: .75rem 1rem;
+}
+#writing .w-editor { container-type: inline-size; }
+@media (min-height: 620px) {
+  #writing .w-editor[data-dirty] .w-bar { position: sticky; bottom: 0; }
+  main:has(.w-editor[data-dirty]) { scroll-padding-bottom: 100px; }
+}
+@container (max-width: 420px) {
+  #writing .w-rule { grid-template-columns: 1fr; }
+}

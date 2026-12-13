@@ -63,7 +63,59 @@ pub struct WhisperEngine {
     vad: WhisperVadContext,
 }
 
+#[derive(serde::Serialize)]
+pub struct Segment {
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub text: String,
+}
+
 impl WhisperEngine {
+    pub fn file_segments(
+        &mut self,
+        pcm: &[f32],
+        language: Language,
+        hint: Option<&str>,
+    ) -> Result<Vec<Segment>> {
+        // VAD may have skipped inference, leaving an earlier utterance in state.
+        let text = self.transcribe(pcm, language, hint)?;
+        if text.is_empty() {
+            return Ok(Vec::new());
+        }
+        let _native = native_lock();
+        let duration = pcm.len() as i64 * 1000 / i64::from(TARGET_RATE);
+        let mut cues = Vec::new();
+        let mut last = 0;
+        for segment in self.state.as_iter() {
+            let text = clean_text(&segment.to_str_lossy()?);
+            if text.is_empty() {
+                continue;
+            }
+            // Whisper reports centiseconds, including possible padding.
+            let start_ms = (segment.start_timestamp() * 10).clamp(last, duration);
+            let end_ms = (segment.end_timestamp() * 10).clamp(start_ms, duration);
+            if end_ms > start_ms {
+                cues.push(Segment {
+                    start_ms,
+                    end_ms,
+                    text,
+                });
+                last = end_ms;
+            } else if let Some(previous) = cues.last_mut() {
+                previous.text.push(' ');
+                previous.text.push_str(&text);
+            }
+        }
+        if cues.is_empty() {
+            cues.push(Segment {
+                start_ms: 0,
+                end_ms: duration,
+                text,
+            });
+        }
+        Ok(cues)
+    }
+
     pub fn load(model: &Path, vad: &Path, use_gpu: bool) -> Result<Self> {
         let model = model.to_str().context("model path is not valid UTF-8")?;
         let vad = vad.to_str().context("model path is not valid UTF-8")?;
@@ -259,6 +311,19 @@ mod tests {
                     .to_lowercase();
                 assert!(text.contains("weather") || text.contains("hava"), "{text}");
             }
+            let cues = engine.file_segments(&pcm, Language::Auto, None).unwrap();
+            assert!(!cues.is_empty());
+            let mut previous = 0;
+            for cue in cues {
+                assert!(cue.start_ms >= previous && cue.end_ms > cue.start_ms);
+                assert!(cue.end_ms <= pcm.len() as i64 / 16);
+                previous = cue.end_ms;
+            }
+            // The state still contains the previous speech when VAD skips silence.
+            assert!(engine
+                .file_segments(&[0.0; 4000], Language::Auto, None)
+                .unwrap()
+                .is_empty());
         }
     }
 

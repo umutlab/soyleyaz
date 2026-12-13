@@ -4,12 +4,13 @@ body { display: grid; place-items: center; font: 600 14px "Segoe UI Variable Tex
 #pill {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
   max-width: calc(100% - 8px);
   padding: 10px 18px;
-  border-radius: 999px;
+  border-radius: 17px;
   border: 1px solid #2c3d3d;
-  background: #0d1414;
+  background: linear-gradient(115deg,#102827,#0c151b);
+  box-shadow:0 3px 9px #0003;
   color: #eef6f5;
   white-space: nowrap;
 }
@@ -20,6 +21,7 @@ body { display: grid; place-items: center; font: 600 14px "Segoe UI Variable Tex
 #bars { display: none; align-items: center; gap: 3px; height: 20px; }
 #bars i { width: 3px; height: 20px; border-radius: 2px; background: #5eead4; transform: scaleY(0.2); transition: transform 80ms linear; }
 [data-mode="listening"] #bars { display: flex; }
+#label { overflow:hidden; text-overflow:ellipsis; }
 #time { font-variant-numeric: tabular-nums; color: #a8bcbb; }
 #time:empty { display: none; }
 @keyframes pulse { to { opacity: 0.3; } }

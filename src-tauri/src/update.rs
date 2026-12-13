@@ -128,6 +128,14 @@ fn get(url: &str) -> Result<Option<Vec<u8>>> {
     let started = Instant::now();
     let mut response = reqwest::blocking::Client::builder()
         .https_only(url.starts_with("https://"))
+        // Answers must come from the API host itself, so the repository id check holds.
+        .redirect(reqwest::redirect::Policy::custom(|attempt| {
+            if attempt.previous().len() < 3 && attempt.url().host_str() == Some("api.github.com") {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }))
         .timeout(TIMEOUT)
         // GitHub rejects requests without one. It says nothing about the user.
         .user_agent("Soyleyaz")

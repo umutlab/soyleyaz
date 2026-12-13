@@ -48,7 +48,8 @@ pub fn inject(desktop: &mut impl Desktop, text: &str) -> Result<Outcome> {
     // Windows silently drops input sent to a window running as administrator,
     // and a held Ctrl/Shift would turn Ctrl+V into another shortcut.
     if desktop.target_is_elevated() || !wait_for_modifiers(desktop) {
-        if desktop.clipboard()? == ClipContent::Other {
+        // A briefly locked clipboard is not a reason to lose the text.
+        if matches!(desktop.clipboard(), Ok(ClipContent::Other)) {
             return Ok(Outcome::Withheld);
         }
         desktop.set_clipboard_private(text)?;

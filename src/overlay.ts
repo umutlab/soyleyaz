@@ -5,7 +5,7 @@ import { isKey, type Key, type Lang } from "./i18n";
 import { overlayView, type UiState } from "./logic";
 
 const NOTICE_MS = 4000;
-const BAR_WEIGHTS = [0.5, 0.8, 1, 0.75, 0.55];
+const BAR_WEIGHTS = [0.4, 0.67, 0.95, 0.62, 1, 0.76, 0.53, 0.84, 0.41];
 
 let state: UiState = "idle";
 let notice: Key | null = null;

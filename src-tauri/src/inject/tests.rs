@@ -120,6 +120,16 @@ fn elevated_target_leaves_text_on_clipboard() {
 }
 
 #[test]
+fn elevated_target_with_busy_clipboard_still_gets_the_text() {
+    let mut d = Fake {
+        elevated: true,
+        ..Fake::default()
+    };
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::LeftOnClipboard);
+    assert_eq!(d.log, ["set new"]);
+}
+
+#[test]
 fn empty_text_does_nothing() {
     let mut d = with_clip(ClipContent::Empty);
     assert_eq!(inject(&mut d, "").unwrap(), Outcome::Inserted);

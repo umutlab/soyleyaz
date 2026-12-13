@@ -2,8 +2,9 @@
 
 mod autostart;
 mod commands;
-mod context;
+pub(crate) mod context;
 mod engine;
+mod files;
 mod overlay;
 mod runtime;
 mod shortcuts;
@@ -34,8 +35,9 @@ fn show_settings(app: &AppHandle) {
 fn create_settings_window(app: &AppHandle, context: &Context) -> tauri::Result<()> {
     let mut builder =
         WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
-            .title("Söyleyaz")
-            .inner_size(760.0, 580.0)
+            .title("SöyleYaz")
+            .disable_drag_drop_handler()
+            .inner_size(1050.0, 750.0)
             .min_inner_size(620.0, 480.0)
             .visible(false);
     if context.paths.portable {
@@ -53,12 +55,13 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
 
     let (inputs, input_rx) = channel();
     let (engine_tx, engine_rx) = channel();
+    let history = crate::history::History::open(paths.config_file.with_file_name("history.dat"));
     let context = Arc::new(Context {
         paths,
         settings: RwLock::new(settings.clone()),
         inputs,
         engine: engine_tx,
-        history: Mutex::default(),
+        history: Mutex::new(history),
         update: Mutex::default(),
         download: Mutex::new(None),
         notice_until: Mutex::new(None),
@@ -124,6 +127,17 @@ pub fn run() {
         .manage(commands::MicTest::default())
         .setup(setup)
         .invoke_handler(tauri::generate_handler![
+            commands::copy_preview,
+            commands::preview_record,
+            files::file_chunk,
+            crate::writing::writing_get,
+            crate::writing::writing_save,
+            crate::writing::writing_assist,
+            commands::history_state,
+            commands::set_history_mode,
+            commands::edit_history,
+            commands::delete_history,
+            commands::favorite_history,
             commands::get_settings,
             commands::set_settings,
             commands::suspend_shortcut,

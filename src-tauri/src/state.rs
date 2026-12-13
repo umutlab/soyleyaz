@@ -18,6 +18,8 @@ pub enum Phase {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Input {
+    Preview,
+    HidePreview,
     KeyDown,
     KeyUp,
     Cancel,
@@ -64,6 +66,14 @@ fn transition(phase: Phase, input: Input, now_ms: u64) -> (Phase, Vec<Effect>) {
     let discard = |next| (next, vec![DiscardCapture, ReleaseEscape]);
 
     match (phase, input) {
+        (Phase::Idle, Input::Preview) => (
+            Phase::Recording {
+                latched: true,
+                since_ms: now_ms,
+            },
+            vec![StartCapture, GrabEscape],
+        ),
+        (Phase::Recording { .. }, Input::Preview) => finish(),
         (Phase::Idle, Input::KeyDown) => (
             Phase::Recording {
                 latched: false,

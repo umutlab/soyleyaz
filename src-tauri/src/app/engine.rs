@@ -2,7 +2,7 @@
 
 use super::context::{lock, Context, EngineMsg};
 use super::overlay;
-use crate::controller::{run_job, NoticeKind, UiEvent};
+use crate::controller::{run_job_with_preview, NoticeKind, UiEvent};
 use crate::inject::win::WinDesktop;
 use crate::models::catalog::{spec, vad_spec};
 use crate::models::download::{verify, verify_or_set_aside};
@@ -47,6 +47,7 @@ fn load(app: &AppHandle, context: &Context) -> Result<WhisperEngine> {
         return Err(error);
     }
     let (engine, gpu) = load_with_fallback(&model_path, &vad_path)?;
+    let _ = app.emit_to("settings", "device-type", if gpu { "GPU" } else { "CPU" });
     if !gpu {
         overlay::show_event(app, context, UiEvent::Notice(NoticeKind::GpuUnavailable));
     }
@@ -66,34 +67,86 @@ pub fn run(app: AppHandle, context: Arc<Context>, messages: Receiver<EngineMsg>)
     let mut engine = None;
     let mut desktop = WinDesktop;
     loop {
-        match messages.recv_timeout(UNLOAD_AFTER) {
+        let message = messages.recv_timeout(UNLOAD_AFTER);
+        let dictating = matches!(message, Ok(EngineMsg::Transcribe(..)));
+        // A panic in whisper.cpp or a driver must not end the thread for good:
+        // dictation would stay in Transcribing until the app restarts.
+        let handled = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            handle(&app, &context, &mut engine, &mut desktop, message)
+        }));
+        match handled {
+            Ok(true) => {}
+            Ok(false) => break,
+            Err(_) => {
+                engine = None;
+                if dictating {
+                    let _ = context.inputs.send(Input::Failed);
+                }
+            }
+        }
+    }
+}
+
+/// `false` once the sender is gone and the thread should end.
+fn handle(
+    app: &AppHandle,
+    context: &Context,
+    engine: &mut Option<WhisperEngine>,
+    desktop: &mut WinDesktop,
+    message: Result<EngineMsg, RecvTimeoutError>,
+) -> bool {
+    {
+        match message {
             Ok(EngineMsg::Reload) => {
                 // Free the old model first so two never sit in video memory.
                 drop(engine.take());
-                engine = load_or_notify(&app, &context);
+                let _ = app.emit_to("settings", "device-type", "");
+                *engine = load_or_notify(app, context);
             }
-            Ok(EngineMsg::Transcribe(pcm)) => {
+            Ok(EngineMsg::File(chunk)) => {
                 if engine.is_none() {
-                    engine = load_or_notify(&app, &context);
+                    *engine = load_or_notify(app, context);
+                }
+                let settings = context.settings();
+                let hint = vocabulary::prompt(&settings.dictionary);
+                let result = match engine.as_mut() {
+                    Some(model) => model
+                        .file_segments(&chunk.pcm, settings.language, hint.as_deref())
+                        .map_err(|_| "transcription-failed"),
+                    None => Err("model-unavailable"),
+                };
+                if result.is_err() {
+                    *engine = None;
+                }
+                let _ = chunk.reply.send(result);
+            }
+            Ok(EngineMsg::Transcribe(pcm, preview)) => {
+                if engine.is_none() {
+                    *engine = load_or_notify(app, context);
                 }
                 if engine.is_none() {
                     // A model that failed to load has already been reported.
                     if !context.model_ready() {
                         let missing = UiEvent::Notice(NoticeKind::ModelMissing);
-                        overlay::show_event(&app, &context, missing);
+                        overlay::show_event(app, context, missing);
                     }
                     let _ = context.inputs.send(Input::Failed);
-                    continue;
+                    return true;
                 }
                 let settings = context.settings();
                 let hint = vocabulary::prompt(&settings.dictionary);
                 let mut recovering = Recovering {
-                    engine: &mut engine,
-                    reload: || load_or_notify(&app, &context),
+                    engine,
+                    reload: || load_or_notify(app, context),
                 };
-                let (text, notice) = run_job(
-                    &mut recovering,
-                    &mut desktop,
+                let mut writer = crate::writing::Writer {
+                    inner: &mut recovering,
+                    config: &context.paths.config_file,
+                };
+                let (text, notice) = run_job_with_preview(
+                    preview,
+                    &mut writer,
+                    desktop,
                     &pcm,
                     settings.language,
                     hint.as_deref(),
@@ -102,20 +155,25 @@ pub fn run(app: AppHandle, context: Arc<Context>, messages: Receiver<EngineMsg>)
                     },
                 );
                 if let Some(text) = text {
+                    if preview || notice == Some(NoticeKind::NotInserted) {
+                        let _ = app.emit_to("settings", "preview-result", (&text, preview));
+                    }
                     lock(&context.history).push(text);
                     // Only the settings window shows the list.
                     let _ = app.emit_to("settings", "history-changed", ());
                 }
                 if let Some(kind) = notice {
-                    overlay::show_event(&app, &context, UiEvent::Notice(kind));
+                    overlay::show_event(app, context, UiEvent::Notice(kind));
                 }
             }
             Err(RecvTimeoutError::Timeout) => {
                 if context.settings().unload_when_idle {
-                    engine = None;
+                    let _ = app.emit_to("settings", "device-type", "");
+                    *engine = None;
                 }
             }
-            Err(RecvTimeoutError::Disconnected) => break,
+            Err(RecvTimeoutError::Disconnected) => return false,
         }
     }
+    true
 }

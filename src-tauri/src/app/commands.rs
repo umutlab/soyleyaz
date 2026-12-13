@@ -19,6 +19,26 @@ type Shared<'a> = State<'a, Arc<Context>>;
 const SETTINGS_WINDOW: &str = "settings";
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 
+#[tauri::command]
+pub fn copy_preview(text: String) -> Result<(), &'static str> {
+    if text.is_empty() || text.len() > 512 * 1024 {
+        return Err("copy-failed");
+    }
+    tray::copy(&text).map_err(|_| "copy-failed")
+}
+
+#[tauri::command]
+pub fn preview_record(context: Shared, cancel: bool) -> Result<(), String> {
+    context
+        .inputs
+        .send(if cancel {
+            Input::Cancel
+        } else {
+            Input::Preview
+        })
+        .map_err(|_| "no-microphone".into())
+}
+
 #[derive(Default)]
 pub struct MicTest(Mutex<Option<Recording>>);
 
@@ -75,6 +95,7 @@ pub fn on_settings_hidden(app: &AppHandle) {
     let _ = lock(&app.state::<MicTest>().0).take().map(Recording::stop);
     if let Some(context) = app.try_state::<Arc<Context>>() {
         resume_shortcut(app, &context);
+        let _ = context.inputs.send(Input::HidePreview);
     }
     let _ = app.emit_to(SETTINGS_WINDOW, "settings-hidden", ());
 }
@@ -99,8 +120,33 @@ pub fn copy_history(context: Shared, id: u64) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn clear_history(context: Shared) {
-    lock(&context.history).clear();
+pub fn clear_history(context: Shared) -> Result<(), &'static str> {
+    lock(&context.history).clear()
+}
+
+#[tauri::command]
+pub fn history_state(context: Shared) -> crate::history::History {
+    lock(&context.history).clone()
+}
+
+#[tauri::command]
+pub fn set_history_mode(context: Shared, mode: crate::history::Mode) -> Result<(), &'static str> {
+    lock(&context.history).set_mode(mode)
+}
+
+#[tauri::command]
+pub fn edit_history(context: Shared, id: u64, text: String) -> Result<(), &'static str> {
+    lock(&context.history).edit(id, text)
+}
+
+#[tauri::command]
+pub fn delete_history(context: Shared, id: u64) -> Result<(), &'static str> {
+    lock(&context.history).delete(id)
+}
+
+#[tauri::command]
+pub fn favorite_history(context: Shared, id: u64, favorite: bool) -> Result<(), &'static str> {
+    lock(&context.history).favorite(id, favorite)
 }
 
 #[derive(Serialize)]

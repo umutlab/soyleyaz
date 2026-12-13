@@ -33,6 +33,9 @@ pub fn record_with_levels(
         if last.elapsed() >= LEVEL_INTERVAL {
             *last = Instant::now();
             let _ = app.emit_to(target, "mic-level", level);
+            if target == overlay::LABEL {
+                let _ = app.emit_to("settings", "record-level", level);
+            }
         }
     })
 }
@@ -99,8 +102,15 @@ impl Host for AppHost {
         self.context.model_ready()
     }
 
-    fn submit(&mut self, pcm: Vec<f32>) {
-        let _ = self.context.engine.send(EngineMsg::Transcribe(pcm));
+    fn submit(&mut self, pcm: Vec<f32>, preview: bool) {
+        let sent = self
+            .context
+            .engine
+            .send(EngineMsg::Transcribe(pcm, preview));
+        // Without an engine thread nobody would ever leave Transcribing.
+        if sent.is_err() {
+            let _ = self.context.inputs.send(Input::Failed);
+        }
     }
 }
 
@@ -126,7 +136,11 @@ pub fn run(app: AppHandle, context: Arc<Context>, inputs: Receiver<Input>) {
         };
         match inputs.recv_timeout(wait) {
             Ok(input) => {
+                let was_recording = controller.is_recording();
                 controller.handle(input, now());
+                if !was_recording && controller.is_recording() {
+                    controller.restart_clock(now());
+                }
                 if input == Input::TogglePause {
                     context
                         .paused

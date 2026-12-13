@@ -1,4 +1,4 @@
-# Builds dist-release\Soyleyaz_<version>_portable_x64.zip from a finished release build:
+# Builds release\Soyleyaz_<version>_portable_x64.zip from a finished release build:
 #   powershell -File scripts/dev.ps1 npx tauri build
 #   powershell -File scripts/package-portable.ps1
 $ErrorActionPreference = 'Stop'

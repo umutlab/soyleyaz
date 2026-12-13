@@ -6,6 +6,17 @@ fn main() {
     // Declaring the commands makes each one need an explicit capability grant,
     // so only the settings window can call them.
     let manifest = tauri_build::AppManifest::new().commands(&[
+        "copy_preview",
+        "preview_record",
+        "file_chunk",
+        "writing_get",
+        "writing_save",
+        "writing_assist",
+        "history_state",
+        "set_history_mode",
+        "edit_history",
+        "delete_history",
+        "favorite_history",
         "get_settings",
         "set_settings",
         "suspend_shortcut",

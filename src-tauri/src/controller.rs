@@ -21,7 +21,7 @@ pub trait Host {
     /// `false` while the model is missing, so no speech gets recorded and lost.
     fn model_ready(&mut self) -> bool;
     /// Hands audio to the transcription thread, which reports back with inputs.
-    fn submit(&mut self, pcm: Vec<f32>);
+    fn submit(&mut self, pcm: Vec<f32>, preview: bool);
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -53,6 +53,7 @@ pub struct Controller<R: Recorder, H: Host> {
     machine: Machine,
     recorder: R,
     host: H,
+    preview: bool,
 }
 
 impl<R: Recorder, H: Host> Controller<R, H> {
@@ -61,10 +62,16 @@ impl<R: Recorder, H: Host> Controller<R, H> {
             machine: Machine::default(),
             recorder,
             host,
+            preview: false,
         }
     }
 
     pub fn handle(&mut self, input: Input, now_ms: u64) {
+        let input = match input {
+            Input::HidePreview if self.preview => Input::Cancel,
+            Input::HidePreview => return,
+            other => other,
+        };
         let before = ui_state(self.machine.phase);
         self.apply(input, now_ms);
         let after = ui_state(self.machine.phase);
@@ -82,6 +89,14 @@ impl<R: Recorder, H: Host> Controller<R, H> {
         }
     }
 
+    /// Opening a microphone can take a second. Hold and time limits count from
+    /// when audio actually started, so a quick tap is not mistaken for a hold.
+    pub fn restart_clock(&mut self, now_ms: u64) {
+        if let Phase::Recording { since_ms, .. } = &mut self.machine.phase {
+            *since_ms = now_ms;
+        }
+    }
+
     pub fn is_recording(&self) -> bool {
         matches!(self.machine.phase, Phase::Recording { .. })
     }
@@ -96,6 +111,7 @@ impl<R: Recorder, H: Host> Controller<R, H> {
         for effect in effects {
             match effect {
                 Effect::StartCapture => {
+                    self.preview = input == Input::Preview;
                     if let Some(notice) = self.start_capture() {
                         self.host.emit(UiEvent::Notice(notice));
                         self.apply(Input::Failed, now_ms);
@@ -127,7 +143,7 @@ impl<R: Recorder, H: Host> Controller<R, H> {
         if captured.device_lost {
             self.host.emit(UiEvent::Notice(NoticeKind::MicrophoneLost));
         }
-        self.host.submit(captured.pcm);
+        self.host.submit(captured.pcm, self.preview);
     }
 }
 
@@ -147,6 +163,18 @@ pub fn run_job(
     pcm: &[f32],
     language: Language,
     hint: Option<&str>,
+    report: impl FnMut(Input),
+) -> (Option<String>, Option<NoticeKind>) {
+    run_job_with_preview(false, transcriber, desktop, pcm, language, hint, report)
+}
+
+pub fn run_job_with_preview(
+    preview: bool,
+    transcriber: &mut dyn Transcriber,
+    desktop: &mut impl Desktop,
+    pcm: &[f32],
+    language: Language,
+    hint: Option<&str>,
     mut report: impl FnMut(Input),
 ) -> (Option<String>, Option<NoticeKind>) {
     let Ok(text) = transcriber.transcribe(pcm, language, hint) else {
@@ -157,6 +185,10 @@ pub fn run_job(
     if text.is_empty() {
         report(Input::Injected);
         return (None, None);
+    }
+    if preview {
+        report(Input::Injected);
+        return (Some(text), None);
     }
     match inject(desktop, &text) {
         Ok(outcome) => {

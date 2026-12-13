@@ -1,10 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 130 130" width="1024" height="1024">
-  <rect width="130" height="130" rx="30" fill="#0f766e"/>
-  <g fill="#ffffff">
-    <rect x="26" y="52" width="10" height="26" rx="5"/>
-    <rect x="43" y="35" width="10" height="60" rx="5"/>
-    <rect x="60" y="22" width="10" height="86" rx="5"/>
-    <rect x="77" y="40" width="10" height="50" rx="5"/>
-    <rect x="94" y="54" width="10" height="22" rx="5"/>
-  </g>
+<svg viewBox="0 0 512 512" width="512" height="512" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="tile" x2="0.8" y2="1"><stop stop-color="#23dac3"/><stop offset="1" stop-color="#047775"/></linearGradient>
+</defs>
+<rect x="12" y="12" width="488" height="488" rx="137" fill="url(#tile)"/>
+<path d="M353 134H218C137 134 132 242 208 251L303 261C380 270 375 378 294 378H159" fill="none" stroke="#fff" stroke-width="54" stroke-linecap="round"/>
+<path d="M63 239v34M113 209v94M399 209v94M449 239v34" stroke="#fff" stroke-width="26" stroke-linecap="round"/>
 </svg>

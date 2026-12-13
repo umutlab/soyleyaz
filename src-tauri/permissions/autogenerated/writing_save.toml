@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-writing-save"
+description = "Enables the writing_save command without any pre-configured scope."
+commands.allow = ["writing_save"]
+
+[[permission]]
+identifier = "deny-writing-save"
+description = "Denies the writing_save command without any pre-configured scope."
+commands.deny = ["writing_save"]

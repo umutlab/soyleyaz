@@ -1,6 +1,6 @@
 [package]
 name = "dikte"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "MIT"
 description = "Offline push-to-talk dictation for Windows"
@@ -24,7 +24,7 @@ auto-launch = "0.6"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-single-instance = "2"
 whisper-rs = { version = "0.16.0", features = ["vulkan"] }
-windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Security", "Win32_System_DataExchange", "Win32_Media_Audio", "Win32_UI_Shell"] }
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging", "Win32_System_Threading", "Win32_Security", "Win32_Security_Cryptography", "Win32_System_DataExchange", "Win32_Media_Audio", "Win32_UI_Shell"] }
 
 [dev-dependencies]
 hound = "3.5.1"

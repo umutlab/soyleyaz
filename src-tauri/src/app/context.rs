@@ -14,7 +14,8 @@ use std::time::Instant;
 
 pub enum EngineMsg {
     Reload,
-    Transcribe(Vec<f32>),
+    File(super::files::Chunk),
+    Transcribe(Vec<f32>, bool),
 }
 
 pub struct Context {
@@ -23,7 +24,7 @@ pub struct Context {
     /// To the dictation state machine.
     pub inputs: Sender<Input>,
     pub engine: Sender<EngineMsg>,
-    /// Memory only: the tray and the settings window can copy from it.
+    /// Session by default: the tray and the settings window can copy from it.
     pub history: Mutex<History>,
     /// Cancel flag of the running download, if any.
     pub download: Mutex<Option<Arc<AtomicBool>>>,

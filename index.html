@@ -3,120 +3,300 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Söyleyaz</title>
+    <title>SöyleYaz</title>
   </head>
   <body>
+    <aside>
+      <div class="brand">
+        <img src="/src-tauri/icons/icon.svg" alt="" width="34" />SöyleYaz
+      </div>
+      <nav>
+        <button data-go="home">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 10l9-7 9 7v10H3z M9 20v-7h6v7" /></svg
+          ><span data-label="Dikte|Dictation"></span>
+        </button>
+        <button data-go="files">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 2h9l5 5v15H5z M14 2v6h5 M9 12v4m3-6v8m3-6v4" /></svg
+          ><span data-label="Dosyalar|Files"></span>
+        </button>
+        <button data-go="historyPage">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 11a9 9 0 1 1 2 7M3 4v7h6m3-4v6l4 2" /></svg
+          ><span data-label="Geçmiş|History"></span>
+        </button>
+        <button data-go="writingPage">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 20l1-5L17 3l4 4L9 19z M14 6l4 4M14 20h7" /></svg
+          ><span data-label="Yazım|Writing"></span>
+        </button>
+        <button data-go="models">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2L2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5" /></svg
+          ><span data-label="Modeller|Models"></span>
+        </button>
+        <button data-go="preferences">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 7h4m4 0h10M3 17h10m4 0h4M7 4h4v6H7zM13 14h4v6h-4z"
+            /></svg
+          ><span data-label="Ayarlar|Settings"></span>
+        </button>
+      </nav>
+      <div class="foot">
+        <span class="lamp"></span
+        ><span data-label="Yerel işlem|On device"></span
+        ><span id="processor"></span>
+      </div>
+    </aside>
     <main>
-      <h1>Söyleyaz</h1>
+      <header>
+        <h1 id="title" tabindex="-1"></h1>
+        <button data-go="models" id="health"></button>
+      </header>
       <p id="error" role="alert"></p>
-
-      <section id="setup" aria-labelledby="setup-title" hidden>
-        <h2 id="setup-title" data-i18n="setupTitle"></h2>
-        <p data-i18n="setupModel"></p>
-        <p data-i18n="setupMic"></p>
-        <p data-i18n="setupShortcut"></p>
-        <button id="finish" class="primary" type="button" data-i18n="finish" disabled></button>
-      </section>
-
-      <section aria-labelledby="model-title">
-        <h2 id="model-title" data-i18n="model"></h2>
-        <div class="row" data-model="large-v3-turbo">
-          <span>
-            <label><input type="radio" name="model" value="large-v3-turbo" /> <span data-i18n="modelLarge"></span></label>
-            <span class="hint"></span>
-          </span>
-          <button type="button"></button>
+      <div id="home" class="page">
+        <div id="studio">
+          <div class="signal" aria-hidden="true"></div>
+          <button id="record" aria-labelledby="rec-label">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3"
+              />
+            </svg>
+          </button>
+          <strong id="rec-label" role="status"></strong>
+          <div class="keys">
+            <kbd id="keys"></kbd
+            ><span
+              data-label="ile imlecin olduğu yere yaz|to type at your cursor"
+            ></span>
+          </div>
+          <div class="dock">
+            <button data-go="preferences" id="device"></button>
+            <select
+              id="quick-language"
+              data-i18n-label="dictationLanguage"
+            ></select>
+            <button id="cancel-record" data-i18n="cancel" hidden></button>
+          </div>
         </div>
-        <div class="row" data-model="small">
-          <span>
-            <label><input type="radio" name="model" value="small" /> <span data-i18n="modelSmall"></span></label>
-            <span class="hint"></span>
-          </span>
-          <button type="button"></button>
-        </div>
-        <progress id="download-progress" max="1" value="0" data-i18n-label="downloading" hidden></progress>
-        <label class="row"><span data-i18n="unloadWhenIdle"></span><input type="checkbox" id="unload_when_idle" /></label>
-      </section>
-
-      <section aria-labelledby="mic-title">
-        <h2 id="mic-title" data-i18n="microphone"></h2>
-        <div class="row">
-          <select id="microphone" data-i18n-label="microphone"></select>
-          <button id="mic-test" type="button"></button>
-        </div>
-        <progress id="mic-level" max="1" value="0" data-i18n-label="micLevel"></progress>
-      </section>
-
-      <section aria-labelledby="shortcut-title">
-        <h2 id="shortcut-title" data-i18n="shortcut"></h2>
-        <div class="row">
-          <span><kbd id="shortcut-value"></kbd></span>
-          <button id="shortcut-change" type="button"></button>
-        </div>
-        <p class="hint" data-i18n="shortcutHelp"></p>
-      </section>
-
-      <section aria-labelledby="dictionary-title">
-        <h2 id="dictionary-title" data-i18n="dictionary"></h2>
-        <p class="hint" id="dictionary-help" data-i18n="dictionaryHelp"></p>
-        <textarea id="dictionary" rows="4" maxlength="2000" spellcheck="false" aria-labelledby="dictionary-title" aria-describedby="dictionary-help"></textarea>
-      </section>
-
-      <section aria-labelledby="history-title">
-        <h2 id="history-title" data-i18n="history"></h2>
-        <p class="hint" data-i18n="historyHelp"></p>
-        <ul id="history-list"></ul>
-        <p class="hint" id="history-empty" data-i18n="historyEmpty"></p>
-        <button id="history-clear" type="button" data-i18n="historyClear"></button>
-      </section>
-
-      <section aria-labelledby="update-title">
-        <h2 id="update-title" data-i18n="updates"></h2>
-        <p id="update-status" role="status"></p>
-        <div id="update-found" hidden>
-          <pre id="update-notes"></pre>
-          <button id="update-open" class="primary" type="button" data-i18n="updateOpen"></button>
-        </div>
-        <label class="row"><span data-i18n="checkUpdates"></span><input type="checkbox" id="check_updates" /></label>
-        <button id="update-check" type="button" data-i18n="updateCheck"></button>
-      </section>
-
-      <section aria-labelledby="general-title">
-        <h2 id="general-title" data-i18n="general"></h2>
-        <label class="row"><span data-i18n="autostart"></span><input type="checkbox" id="autostart" /></label>
-        <label class="row"><span data-i18n="sounds"></span><input type="checkbox" id="sounds" /></label>
-        <label class="row">
-          <span data-i18n="dictationLanguage"></span>
-          <select id="language">
-            <option value="tr" data-i18n="languageTr"></option>
-            <option value="en" data-i18n="languageEn"></option>
-            <option value="auto" data-i18n="languageAuto"></option>
-          </select>
-        </label>
-        <label class="row">
-          <span data-i18n="uiLanguage"></span>
-          <select id="ui_language">
-            <option value="tr">Türkçe</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-        <label class="row">
-          <span data-i18n="theme"></span>
-          <select id="theme">
-            <option value="system" data-i18n="themeSystem"></option>
-            <option value="light" data-i18n="themeLight"></option>
-            <option value="dark" data-i18n="themeDark"></option>
-          </select>
-        </label>
-      </section>
-
-      <section aria-labelledby="about-title">
-        <h2 id="about-title" data-i18n="about"></h2>
-        <p data-i18n="privacy"></p>
-        <p class="hint" data-i18n="license"></p>
-        <p class="hint" id="app-info"></p>
-      </section>
+        <section id="recent">
+          <div class="row">
+            <h2 data-label="Son metin|Latest text"></h2>
+            <button
+              data-go="historyPage"
+              data-label="Geçmişi aç →|View history →"
+            ></button>
+          </div>
+          <textarea
+            id="latest"
+            rows="4"
+            data-i18n-label="history"
+            spellcheck="true"
+          ></textarea>
+          <div class="row">
+            <span id="counts" class="hint"></span
+            ><button id="copy" class="primary" data-i18n="copy"></button>
+          </div>
+          <label class="row" id="auto-wrap" hidden>
+            <span
+              data-label="Mikrofon düğmesiyle yapılan kayıtları yerel olarak çevir|Translate microphone button recordings locally"
+            ></span>
+            <select id="translate">
+              <option value="" data-label="Kapalı|Off"></option>
+              <option value="en" data-i18n="languageEn"></option>
+              <option value="tr" data-i18n="languageTr"></option>
+            </select>
+          </label>
+          <div id="translation" hidden>
+            <p class="hint" id="translation-status" role="status"></p>
+            <textarea
+              id="translated"
+              rows="4"
+              readonly
+              data-i18n-label="dictationLanguage"
+            ></textarea>
+            <button id="copy-translation" data-i18n="copy"></button>
+          </div>
+        </section>
+      </div>
+      <div class="page" id="files" hidden></div>
+      <div class="page" id="historyPage" hidden></div>
+      <div class="page" id="writingPage" hidden>
+        <section aria-labelledby="dictionary-title">
+          <h2 id="dictionary-title" data-i18n="dictionary"></h2>
+          <p class="hint" id="dictionary-help" data-i18n="dictionaryHelp"></p>
+          <textarea
+            id="dictionary"
+            rows="4"
+            maxlength="2000"
+            spellcheck="false"
+            aria-labelledby="dictionary-title"
+            aria-describedby="dictionary-help"
+          ></textarea>
+        </section>
+        <div id="writing"></div>
+      </div>
+      <div class="page" id="models" hidden>
+        <section id="setup" aria-labelledby="setup-title" hidden>
+          <h2 id="setup-title" data-i18n="setupTitle"></h2>
+          <p data-i18n="setupModel"></p>
+          <p data-i18n="setupMic"></p>
+          <p data-i18n="setupShortcut"></p>
+          <button data-go="preferences" data-i18n="testMic"></button>
+          <button
+            id="finish"
+            class="primary"
+            type="button"
+            data-i18n="finish"
+            disabled
+          ></button>
+        </section>
+        <section aria-labelledby="model-title">
+          <h2 id="model-title" data-i18n="model"></h2>
+          <div class="row" data-model="large-v3-turbo">
+            <span>
+              <label
+                ><input type="radio" name="model" value="large-v3-turbo" />
+                <span data-i18n="modelLarge"></span
+              ></label>
+              <span class="hint"></span>
+            </span>
+            <button type="button"></button>
+          </div>
+          <div class="row" data-model="small">
+            <span>
+              <label
+                ><input type="radio" name="model" value="small" />
+                <span data-i18n="modelSmall"></span
+              ></label>
+              <span class="hint"></span>
+            </span>
+            <button type="button"></button>
+          </div>
+          <progress
+            id="download-progress"
+            max="1"
+            value="0"
+            data-i18n-label="downloading"
+            hidden
+          ></progress>
+          <label class="row"
+            ><span data-i18n="unloadWhenIdle"></span
+            ><input type="checkbox" id="unload_when_idle"
+          /></label>
+        </section>
+        <p
+          id="model-help"
+          class="hint"
+          data-label="Large v3 Turbo daha yüksek doğruluk, Small daha düşük bellek kullanımı için uygundur. İndirilen dosyalar SHA-256 ile doğrulanır.|Choose Large v3 Turbo for accuracy or Small for lower memory use. Downloads are verified with SHA-256."
+        ></p>
+      </div>
+      <div class="page" id="preferences" hidden>
+        <section aria-labelledby="mic-title">
+          <h2 id="mic-title" data-i18n="microphone"></h2>
+          <div class="row">
+            <select id="microphone" data-i18n-label="microphone"></select>
+            <button id="mic-test" type="button"></button>
+          </div>
+          <progress
+            id="mic-level"
+            max="1"
+            value="0"
+            data-i18n-label="micLevel"
+          ></progress>
+        </section>
+        <button
+          id="back-setup"
+          data-go="models"
+          data-label="Kuruluma dön →|Return to setup →"
+        ></button>
+        <section aria-labelledby="shortcut-title">
+          <h2 id="shortcut-title" data-i18n="shortcut"></h2>
+          <div class="row">
+            <span><kbd id="shortcut-value"></kbd></span>
+            <button id="shortcut-change" type="button"></button>
+          </div>
+          <p class="hint" data-i18n="shortcutHelp"></p>
+        </section>
+        <section aria-labelledby="general-title">
+          <h2 id="general-title" data-i18n="general"></h2>
+          <label class="row"
+            ><span data-i18n="autostart"></span
+            ><input type="checkbox" id="autostart"
+          /></label>
+          <label class="row"
+            ><span data-i18n="sounds"></span><input type="checkbox" id="sounds"
+          /></label>
+          <label class="row">
+            <span data-i18n="dictationLanguage"></span>
+            <select id="language">
+              <option value="tr" data-i18n="languageTr"></option>
+              <option value="en" data-i18n="languageEn"></option>
+              <option value="auto" data-i18n="languageAuto"></option>
+            </select>
+          </label>
+          <label class="row">
+            <span data-i18n="uiLanguage"></span>
+            <select id="ui_language">
+              <option value="tr">Türkçe</option>
+              <option value="en">English</option>
+            </select>
+          </label>
+          <label class="row">
+            <span data-i18n="theme"></span>
+            <select id="theme">
+              <option value="system" data-i18n="themeSystem"></option>
+              <option value="light" data-i18n="themeLight"></option>
+              <option value="dark" data-i18n="themeDark"></option>
+              <option
+                value="midnight"
+                data-label="Gece mavisi|Midnight"
+              ></option>
+            </select>
+          </label>
+        </section>
+        <section aria-labelledby="update-title">
+          <h2 id="update-title" data-i18n="updates"></h2>
+          <p id="update-status" role="status"></p>
+          <div id="update-found" hidden>
+            <pre id="update-notes"></pre>
+            <button
+              id="update-open"
+              class="primary"
+              type="button"
+              data-i18n="updateOpen"
+            ></button>
+          </div>
+          <label class="row"
+            ><span data-i18n="checkUpdates"></span
+            ><input type="checkbox" id="check_updates"
+          /></label>
+          <button
+            id="update-check"
+            type="button"
+            data-i18n="updateCheck"
+          ></button>
+        </section>
+        <section aria-labelledby="about-title">
+          <h2 id="about-title" data-i18n="about"></h2>
+          <p data-i18n="privacy"></p>
+          <p class="hint" data-i18n="license"></p>
+          <p class="hint" id="app-info"></p>
+        </section>
+      </div>
     </main>
+    <dialog id="decision">
+      <form method="dialog">
+        <p id="question"></p>
+        <div class="row">
+          <button value="no" data-i18n="cancel" autofocus></button
+          ><button value="yes" class="primary" id="accept"></button>
+        </div>
+      </form>
+    </dialog>
     <script type="module" src="/src/settings.ts"></script>
   </body>
 </html>

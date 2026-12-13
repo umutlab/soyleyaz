@@ -9,7 +9,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_HIDE, SW_SHOWNOACTIVATE};
 
 pub const LABEL: &str = "overlay";
-const WIDTH: f64 = 360.0;
+const WIDTH: f64 = 450.0;
 const HEIGHT: f64 = 64.0;
 const BOTTOM_MARGIN: f64 = 72.0;
 

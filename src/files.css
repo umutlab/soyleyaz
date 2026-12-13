@@ -1,0 +1,20 @@
+#files .file-actions, #files .file-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+  margin-top: .8rem;
+}
+#files .file-picker {
+  padding: 2.5rem 1.15rem;
+  justify-content:center;
+  border: 1px dashed var(--border);
+  background: var(--bg);
+  border-radius: 10px;
+}
+#files .file-picker.dragging { border-color:var(--accent); background:var(--wash) }
+#files .hint { margin-top:8px }
+#files [data-name] { overflow-wrap: anywhere; color: var(--muted); font-size: .92rem; }
+#files [role="status"] { flex: 1 1 10rem; }
+#files textarea { margin-top: 1rem; line-height: 1.6; }
+#files [data-clear] { margin-inline-start: auto; }

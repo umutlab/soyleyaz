@@ -6,7 +6,7 @@ export interface Settings {
   shortcut: string;
   language: "tr" | "en" | "auto";
   ui_language: "tr" | "en";
-  theme: "system" | "light" | "dark";
+  theme: "system" | "light" | "dark" | "midnight";
   autostart: boolean;
   model: ModelId;
   microphone: string | null;
