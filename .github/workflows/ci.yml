@@ -24,7 +24,8 @@ jobs:
           cache: npm
       - name: Install Vulkan SDK and LLVM
         run: |
-          winget install --id KhronosGroup.VulkanSDK -e --silent --accept-source-agreements --accept-package-agreements
+          # Pinned: with 1.4.370 some whisper.cpp shaders are missing at link time.
+          winget install --id KhronosGroup.VulkanSDK --version 1.4.363.0 -e --silent --accept-source-agreements --accept-package-agreements
           choco install llvm -y --no-progress
       - run: npm ci
       - run: npm audit --audit-level=high

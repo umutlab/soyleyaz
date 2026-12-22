@@ -109,7 +109,7 @@ flowchart LR
 ## Build
 
 Needs Rust, Node 22+, CMake, Visual Studio 2022 C++ build tools, the
-[Vulkan SDK](https://vulkan.lunarg.com/) and LLVM.
+[Vulkan SDK](https://vulkan.lunarg.com/) 1.4.363 and LLVM.
 
 ```powershell
 npm ci
