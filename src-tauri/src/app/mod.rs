@@ -37,6 +37,8 @@ fn create_settings_window(app: &AppHandle, context: &Context) -> tauri::Result<(
         WebviewWindowBuilder::new(app, "settings", WebviewUrl::App("index.html".into()))
             .title("SöyleYaz")
             .disable_drag_drop_handler()
+            // F5 or Ctrl+R would throw away unsaved edits and file results.
+            .browser_accelerator_keys(false)
             .inner_size(1050.0, 750.0)
             .min_inner_size(620.0, 480.0)
             .visible(false);
@@ -67,6 +69,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
         notice_until: Mutex::new(None),
         idle: AtomicBool::new(true),
         paused: AtomicBool::new(false),
+        processor: Mutex::new(""),
         pending_notice: Mutex::new(None),
     });
     app.manage(context.clone());
@@ -78,8 +81,7 @@ fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     start_threads(&handle, &context, input_rx, engine_rx);
     updates::run_daily(handle.clone(), context.clone());
     register_shortcut(&handle, &context, &settings);
-    // Finishing setup is optional: a downloaded model is enough to dictate.
-    let usable = settings.onboarded || context.model_ready();
+    let usable = context.usable();
     // Also repairs an entry that is missing, for example after setup was left
     // unfinished or an uninstall removed it. Task Manager's choice is respected.
     autostart::ensure(&handle, settings.autostart, usable, context.paths.portable);

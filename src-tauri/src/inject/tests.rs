@@ -7,6 +7,7 @@ struct Fake {
     modifier_polls_left: u32,
     elevated: bool,
     paste_fails: bool,
+    set_fails: bool,
     copied_while_waiting: bool,
     copied_while_pasting: bool,
     hung: bool,
@@ -18,6 +19,7 @@ impl Desktop for Fake {
         self.clip.clone().ok_or_else(|| anyhow::anyhow!("locked"))
     }
     fn set_clipboard_private(&mut self, text: &str) -> Result<()> {
+        anyhow::ensure!(!self.set_fails, "locked");
         self.clip = Some(ClipContent::Text(text.into()));
         self.log.push(format!("set {text}"));
         Ok(())
@@ -93,6 +95,15 @@ fn unreadable_clipboard_is_untouched_and_text_typed() {
     let mut d = Fake::default();
     inject(&mut d, "new").unwrap();
     assert_eq!(d.log, ["type new"]);
+}
+
+#[test]
+fn a_clipboard_that_cannot_be_written_falls_back_to_typing() {
+    let mut d = with_clip(ClipContent::Text("old".into()));
+    d.set_fails = true;
+    assert_eq!(inject(&mut d, "new").unwrap(), Outcome::Inserted);
+    assert_eq!(d.log, ["type new"]);
+    assert_eq!(d.clip, Some(ClipContent::Text("old".into())));
 }
 
 #[test]

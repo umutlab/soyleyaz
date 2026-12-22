@@ -29,6 +29,11 @@ fn hold(path: &Path) -> std::io::Result<File> {
         .open(path)
 }
 
+fn set_processor(app: &AppHandle, context: &Context, name: &'static str) {
+    *lock(&context.processor) = name;
+    let _ = app.emit_to("settings", "device-type", name);
+}
+
 fn load(app: &AppHandle, context: &Context) -> Result<WhisperEngine> {
     let model = spec(context.settings().model);
     let vad = vad_spec();
@@ -47,7 +52,7 @@ fn load(app: &AppHandle, context: &Context) -> Result<WhisperEngine> {
         return Err(error);
     }
     let (engine, gpu) = load_with_fallback(&model_path, &vad_path)?;
-    let _ = app.emit_to("settings", "device-type", if gpu { "GPU" } else { "CPU" });
+    set_processor(app, context, if gpu { "GPU" } else { "CPU" });
     if !gpu {
         overlay::show_event(app, context, UiEvent::Notice(NoticeKind::GpuUnavailable));
     }
@@ -79,6 +84,7 @@ pub fn run(app: AppHandle, context: Arc<Context>, messages: Receiver<EngineMsg>)
             Ok(false) => break,
             Err(_) => {
                 engine = None;
+                set_processor(&app, &context, "");
                 if dictating {
                     let _ = context.inputs.send(Input::Failed);
                 }
@@ -100,7 +106,7 @@ fn handle(
             Ok(EngineMsg::Reload) => {
                 // Free the old model first so two never sit in video memory.
                 drop(engine.take());
-                let _ = app.emit_to("settings", "device-type", "");
+                set_processor(app, context, "");
                 *engine = load_or_notify(app, context);
             }
             Ok(EngineMsg::File(chunk)) => {
@@ -168,7 +174,7 @@ fn handle(
             }
             Err(RecvTimeoutError::Timeout) => {
                 if context.settings().unload_when_idle {
-                    let _ = app.emit_to("settings", "device-type", "");
+                    set_processor(app, context, "");
                     *engine = None;
                 }
             }

@@ -67,8 +67,8 @@ pub fn run_daily(app: AppHandle, context: Arc<Context>) {
         loop {
             let settings = context.settings();
             let since = attempt.map(|at| at.elapsed().unwrap_or_default());
-            // Nothing leaves the PC before setup is finished.
-            if settings.onboarded && settings.check_updates && update::due(since, failures) {
+            // Nothing is asked before the app is set up well enough to dictate.
+            if context.usable() && settings.check_updates && update::due(since, failures) {
                 attempt = Some(SystemTime::now());
                 failures = match check(&app, &context) {
                     "failed" => failures + 1,

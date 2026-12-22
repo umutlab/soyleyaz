@@ -34,6 +34,8 @@ pub struct Context {
     pub paused: AtomicBool,
     /// The newer release found by the last check.
     pub update: Mutex<Option<Release>>,
+    /// What the speech model runs on; empty while none is loaded.
+    pub processor: Mutex<&'static str>,
     /// A notice raised before the windows were listening.
     pub pending_notice: Mutex<Option<NoticeKind>>,
 }
@@ -70,6 +72,11 @@ impl Context {
 
     pub fn model_ready(&self) -> bool {
         self.downloaded(self.settings().model)
+    }
+
+    /// Finishing setup is optional: a downloaded model is enough to dictate.
+    pub fn usable(&self) -> bool {
+        self.settings().onboarded || self.model_ready()
     }
 }
 

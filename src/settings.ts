@@ -2,13 +2,13 @@ import { listen } from "@tauri-apps/api/event";
 import "./styles.css";
 import { byId } from "./dom";
 import { initHistoryPage, refreshHistoryPage } from "./history";
-import { bindDashboard, dashboard, navigate, updateLatest } from "./dashboard";
+import { bindDashboard, busy, catchUp, dashboard, navigate, updateLatest } from "./dashboard";
 import { initFiles } from "./files";
 import { initWriting, learn } from "./writing";
 import { renderUpdate } from "./updates";
 import { isKey, t, type Key } from "./i18n";
 import { api, type ModelId, type ModelStatus, type Settings } from "./ipc";
-import { canFinishSetup, serial, shortcutFrom, type CheckState } from "./logic";
+import { canFinishSetup, serial, shortcutFrom, shouldSelect, type CheckState } from "./logic";
 
 let settings: Settings;
 let models: ModelStatus[] = [];
@@ -129,11 +129,16 @@ async function renderMicrophones() {
   const names = await api.listMicrophones();
   const saved = settings.microphone;
   const all = saved && !names.includes(saved) ? [...names, saved] : names;
+  const select = byId<HTMLSelectElement>("microphone");
+  const shown = Array.from(select.options, (option) => option.value);
+  // An unchanged list stays as it is, so an open drop-down is not disturbed.
+  if (shown.join("\n") === ["", ...all].join("\n")) return;
   const fallback = new Option(tr("defaultMicrophone"), "");
-  byId<HTMLSelectElement>("microphone").replaceChildren(
+  select.replaceChildren(
     fallback,
     ...all.map((name) => new Option(name, name)),
   );
+  select.value = saved ?? "";
 }
 
 function confirmAction(question: string, label: string): Promise<boolean> {
@@ -149,6 +154,7 @@ function confirmAction(question: string, label: string): Promise<boolean> {
 
 async function modelAction(id: ModelId) {
   const model = models.find((m) => m.id === id);
+  byId("error").textContent = "";
   try {
     if (downloading === id) return await api.cancelDownload();
     if (model?.downloaded) {
@@ -235,15 +241,11 @@ function bindControls() {
         const en = settings.ui_language === "en";
         if (
           downloading ||
-          !byId("cancel-record").hidden ||
+          busy() ||
           !document.querySelector<HTMLElement>("[data-cancel]")!.hidden
         ) {
           render();
-          return showError(
-            en
-              ? "Wait until the current task ends."
-              : "Önce devam eden işlemi bitir.",
-          );
+          return showError("busy");
         }
         if (
           !(await confirmAction(
@@ -321,6 +323,10 @@ function bindControls() {
     if (testingMic) void toggleMicTest();
     if (capturing) void setCapturing(false);
   });
+  // Lists a microphone plugged in while another program was in front.
+  window.addEventListener("focus", () => {
+    void renderMicrophones().catch(showError);
+  });
   window.addEventListener("blur", () => {
     if (capturing) void setCapturing(false);
   });
@@ -344,9 +350,12 @@ async function bindEvents() {
   await listen<[boolean, boolean]>(
     "download-done",
     async ({ payload: [ok, cancelled] }) => {
+      const id = downloading;
       downloading = null;
       if (!ok && !cancelled) showError("download-failed");
       await refreshModels();
+      if (ok && id && shouldSelect(models, settings.model, id))
+        await save({ model: id });
     },
   );
   await listen("history-changed", refreshHistoryPage);
@@ -390,7 +399,6 @@ async function start() {
   await bindEvents();
   await renderMicrophones();
   bindControls();
-  const info = await api.appInfo();
   await refreshModels();
   const en = settings.ui_language === "en";
   await bindDashboard(
@@ -402,6 +410,8 @@ async function start() {
     showError,
     !settings.onboarded,
   );
+  const info = await api.appInfo();
+  catchUp(info);
   initFiles(byId("files"), en, (busy) => {
     for (const id of [
       "language",

@@ -113,8 +113,8 @@ Needs Rust, Node 22+, CMake, Visual Studio 2022 C++ build tools, the
 
 ```powershell
 npm ci
-powershell -File scripts/dev.ps1 npx tauri build
-powershell -File scripts/package-portable.ps1
+powershell -ExecutionPolicy Bypass -File scripts/dev.ps1 npx tauri build
+powershell -ExecutionPolicy Bypass -File scripts/package-portable.ps1
 ```
 
 `scripts/dev.ps1` sets the compiler environment and builds into `C:\dk`, because
@@ -127,11 +127,11 @@ npm test
 ```
 
 ```powershell
-powershell -File scripts/fetch-test-models.ps1
+powershell -ExecutionPolicy Bypass -File scripts/fetch-test-models.ps1
 ```
 
 ```powershell
-cd src-tauri; powershell -File ../scripts/dev.ps1 cargo test -- --include-ignored
+cd src-tauri; powershell -ExecutionPolicy Bypass -File ../scripts/dev.ps1 cargo test -- --include-ignored
 ```
 
 ## License

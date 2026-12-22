@@ -397,7 +397,7 @@ kbd {
   border-radius: 5px;
   background: white;
 }
-#rec-label {
+#studio > strong {
   margin: 26px 0 8px;
   display: block;
   font-weight: 620;

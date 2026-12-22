@@ -79,7 +79,11 @@ fn paste_and_restore(
     text: &str,
     previous: ClipContent,
 ) -> Result<Outcome> {
-    desktop.set_clipboard_private(text)?;
+    if desktop.set_clipboard_private(text).is_err() {
+        // Another program holds the clipboard; typing does not need it.
+        desktop.type_text(text)?;
+        return Ok(Outcome::Inserted);
+    }
     let ours = desktop.clipboard_version();
     if desktop.paste().is_err() {
         return Ok(Outcome::LeftOnClipboard);

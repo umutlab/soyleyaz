@@ -1,6 +1,14 @@
 import { describe, expect, test } from "vitest";
 import { dictionaries, t } from "./i18n";
-import { canFinishSetup, formatTime, overlayView, shortcutFrom, serial, updateMessage } from "./logic";
+import {
+  canFinishSetup,
+  formatTime,
+  overlayView,
+  shortcutFrom,
+  shouldSelect,
+  serial,
+  updateMessage,
+} from "./logic";
 
 const keys = (over: Partial<KeyboardEvent>) =>
   ({ ctrlKey: false, shiftKey: false, altKey: false, metaKey: false, code: "", ...over });
@@ -23,6 +31,13 @@ describe("shortcutFrom", () => {
     expect(shortcutFrom(keys({ altKey: true, code: "KeyD" }))).toBe("Alt+D");
     expect(shortcutFrom(keys({ metaKey: true, code: "Digit1" }))).toBe("Super+1");
     expect(shortcutFrom(keys({ code: "F9" }))).toBe("F9");
+  });
+  test("follows the keyboard layout instead of the key position", () => {
+    const pressed = (keyCode: number) =>
+      shortcutFrom({ ...keys({ ctrlKey: true, altKey: true, code: "KeyQ" }), keyCode });
+    expect(pressed(70)).toBe("Ctrl+Alt+F");
+    expect(pressed(229)).toBe("Ctrl+Alt+Q");
+    expect(pressed(221)).toBeNull();
   });
   test("rejects a combination without a normal key", () => {
     expect(shortcutFrom(keys({ ctrlKey: true, code: "ControlLeft" }))).toBeNull();
@@ -105,4 +120,14 @@ describe("canFinishSetup", () => {
     expect(canFinishSetup([...status], "large-v3-turbo")).toBe(false);
     expect(canFinishSetup([...status], "small")).toBe(true);
   });
+});
+
+test("a downloaded model replaces a selected one that is missing", () => {
+  const status = (large: boolean) => [
+    { id: "large-v3-turbo" as const, bytes: 1, downloaded: large },
+    { id: "small" as const, bytes: 1, downloaded: true },
+  ];
+  expect(shouldSelect(status(false), "large-v3-turbo", "small")).toBe(true);
+  expect(shouldSelect(status(true), "large-v3-turbo", "small")).toBe(false);
+  expect(shouldSelect(status(false), "small", "large-v3-turbo")).toBe(false);
 });

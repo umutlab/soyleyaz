@@ -33,6 +33,13 @@ export interface ModelStatus {
   downloaded: boolean;
 }
 
+export interface AppInfo {
+  version: string;
+  portable: boolean;
+  paused: boolean;
+  processor: string;
+}
+
 export const api = {
   getSettings: () => invoke<Settings>("get_settings"),
   setSettings: (settings: Settings) => invoke<void>("set_settings", { settings }),
@@ -51,5 +58,5 @@ export const api = {
   openUpdate: () => invoke<void>("open_update"),
   takeNotice: () => invoke<string | null>("take_notice"),
   micTestStop: () => invoke<void>("mic_test_stop"),
-  appInfo: () => invoke<{ version: string; portable: boolean }>("app_info"),
+  appInfo: () => invoke<AppInfo>("app_info"),
 };

@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const MAX_ENTRIES: usize = 100;
+/// The archive is refused above this size on load, so it is never written larger.
+const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 const OFF: &[u8] = b"off";
 const SAVE_ERROR: &str = "history-save-failed";
 
@@ -47,7 +49,7 @@ impl History {
             ..Self::default()
         };
         // 100 entries never come close; a larger file is not ours.
-        match crate::paths::read_capped(&path, 16 * 1024 * 1024) {
+        match crate::paths::read_capped(&path, MAX_FILE_BYTES) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => {}
             Ok(bytes) if bytes == OFF => history.mode = Mode::Off,
             Ok(bytes) => {
@@ -82,7 +84,13 @@ impl History {
                 remove(path)
             }
             Mode::Off => replace(path, OFF),
-            Mode::Encrypted => replace(path, &crypt(serde_json::to_vec(&self.entries)?, true)?),
+            Mode::Encrypted => {
+                let data = crypt(serde_json::to_vec(&self.entries)?, true)?;
+                if data.len() as u64 > MAX_FILE_BYTES {
+                    return Err(io::Error::other(SAVE_ERROR));
+                }
+                replace(path, &data)
+            }
         }
     }
 
@@ -318,6 +326,19 @@ mod tests {
         assert_eq!(fs::read(&path).unwrap(), b"invalid");
         history.clear().unwrap();
         assert!(!path.exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn an_archive_too_large_to_reopen_is_never_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("history.dat");
+        let mut history = History::open(path.clone());
+        history.set_mode(Mode::Encrypted).unwrap();
+        history.push("kept".into());
+        history.push("x".repeat(MAX_FILE_BYTES as usize));
+        assert!(history.unsaved);
+        assert_eq!(History::open(path).latest(), Some("kept"));
     }
 
     #[cfg(windows)]

@@ -54,6 +54,7 @@ pub fn set_settings(app: AppHandle, context: Shared, settings: Settings) -> Resu
         return Err("dictionary-too-long".into());
     }
     let old = context.settings();
+    let was_usable = context.usable();
     let rebind = settings.shortcut != old.shortcut;
     if rebind {
         if !valid_shortcut(&settings.shortcut) {
@@ -76,10 +77,10 @@ pub fn set_settings(app: AppHandle, context: Shared, settings: Settings) -> Resu
     }
     context.replace_settings(settings.clone());
     // The switch is an explicit choice and applies at once. Otherwise the entry
-    // is written as soon as setup is finished.
+    // is written as soon as the app can dictate.
     if settings.autostart != old.autostart {
         autostart::sync(&app, settings.autostart);
-    } else if settings.onboarded && !old.onboarded {
+    } else if !was_usable && context.usable() {
         autostart::ensure(&app, settings.autostart, true, context.paths.portable);
     }
     if settings.ui_language != old.ui_language {
@@ -93,7 +94,8 @@ pub fn set_settings(app: AppHandle, context: Shared, settings: Settings) -> Resu
 
 /// Closes the microphone and restores the shortcut when the window goes away.
 pub fn on_settings_hidden(app: &AppHandle) {
-    let _ = lock(&app.state::<MicTest>().0).take().map(Recording::stop);
+    // Dropping it closes the microphone without converting audio nobody needs.
+    drop(lock(&app.state::<MicTest>().0).take());
     if let Some(context) = app.try_state::<Arc<Context>>() {
         resume_shortcut(app, &context);
         let _ = context.inputs.send(Input::HidePreview);
@@ -191,7 +193,8 @@ pub fn suspend_shortcut(app: AppHandle, context: Shared, suspend: bool) {
     }
 }
 
-#[tauri::command]
+// Off the main thread: a slow audio driver must not freeze the window.
+#[tauri::command(async)]
 pub fn list_microphones() -> Vec<String> {
     microphones()
 }
@@ -274,7 +277,7 @@ pub fn delete_model(context: Shared, id: ModelId) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn mic_test_start(app: AppHandle, context: Shared, test: State<MicTest>) -> Result<(), String> {
     let device = context.settings().microphone;
     let recording = runtime::record_with_levels(&app, device.as_deref(), SETTINGS_WINDOW)
@@ -286,13 +289,16 @@ pub fn mic_test_start(app: AppHandle, context: Shared, test: State<MicTest>) -> 
 #[tauri::command]
 pub fn mic_test_stop(test: State<MicTest>) {
     // The audio is discarded.
-    let _ = lock(&test.0).take().map(Recording::stop);
+    drop(lock(&test.0).take());
 }
 
 #[derive(Serialize)]
 pub struct AppInfo {
     version: &'static str,
     portable: bool,
+    /// Events sent before the page was listening are caught up with these.
+    paused: bool,
+    processor: &'static str,
 }
 
 #[tauri::command]
@@ -300,5 +306,7 @@ pub fn app_info(context: Shared) -> AppInfo {
     AppInfo {
         version: env!("CARGO_PKG_VERSION"),
         portable: context.paths.portable,
+        paused: context.paused.load(Ordering::SeqCst),
+        processor: *lock(&context.processor),
     }
 }

@@ -171,18 +171,21 @@ impl Desktop for WinDesktop {
 
     fn type_text(&mut self, text: &str) -> Result<()> {
         let none = VIRTUAL_KEY(0);
-        // Many programs ignore a Unicode line feed; a real Enter key works everywhere.
+        // Many programs ignore a Unicode line feed, so a real key is used. With
+        // Shift, chat programs start a new line instead of sending the message.
         let normalised = text.replace("\r\n", "\n").replace('\r', "\n");
         let inputs: Vec<INPUT> = normalised
             .encode_utf16()
             .flat_map(|unit| {
                 if unit == u16::from(b'\n') {
-                    [
+                    vec![
+                        key(VK_SHIFT, 0, KEYBD_EVENT_FLAGS(0)),
                         key(VK_RETURN, 0, KEYBD_EVENT_FLAGS(0)),
                         key(VK_RETURN, 0, KEYEVENTF_KEYUP),
+                        key(VK_SHIFT, 0, KEYEVENTF_KEYUP),
                     ]
                 } else {
-                    [
+                    vec![
                         key(none, unit, KEYEVENTF_UNICODE),
                         key(none, unit, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP),
                     ]

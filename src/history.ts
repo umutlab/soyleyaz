@@ -237,6 +237,7 @@ export async function initHistoryPage(
   function row(entry: Entry) {
     const { id, text, favorite, created } = entry;
     const item = element("li");
+    item.dataset.id = String(id);
     const head = element("div", "", "hist-bar");
     const star = action(
       favorite ? "★" : "☆",
@@ -250,6 +251,7 @@ export async function initHistoryPage(
       try {
         await invoke("copy_history", { id });
         copy.textContent = t("Kopyalandı", "Copied");
+        setTimeout(() => (copy.textContent = t("Kopyala", "Copy")), 1400);
       } catch {
         error();
       }
@@ -278,7 +280,21 @@ export async function initHistoryPage(
     const results = state.entries.filter(
       (e) => (!onlyStars || e.favorite) && matchesHistory(e.text, search.value),
     );
+    // Rebuilding the rows must not throw keyboard users back to the page start.
+    const button = document.activeElement;
+    const focused = button?.closest<HTMLElement>("li[data-id]");
+    const index = focused
+      ? Array.from(focused.querySelectorAll("button")).indexOf(
+          button as HTMLButtonElement,
+        )
+      : -1;
     list.replaceChildren(...results.map(row));
+    if (focused && index >= 0)
+      (
+        list
+          .querySelector(`li[data-id="${focused.dataset.id}"]`)
+          ?.querySelectorAll("button")[index] ?? search
+      ).focus();
     if (!results.length && !state.locked && state.mode !== "off") {
       list.append(
         element(

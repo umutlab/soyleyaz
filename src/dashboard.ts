@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { byId } from "./dom";
 import { formatTime, type UiState } from "./logic";
-import type { Settings } from "./ipc";
+import type { AppInfo, Settings } from "./ipc";
 import { t } from "./i18n";
 
 let active = "home";
@@ -13,6 +13,8 @@ let en = false;
 let preview = false;
 let storedCount = 0;
 let previous = "";
+// The user changed the text in the box; new dictations must not replace it.
+let edited = false;
 const text = (tr: string, english: string) => (en ? english : tr);
 const latest = () => byId<HTMLTextAreaElement>("latest");
 const record = () => byId<HTMLButtonElement>("record");
@@ -38,10 +40,12 @@ function displayState() {
   const listening = state === "listening";
   byId("cancel-record").hidden = !listening;
   record().disabled = state === "transcribing" || state === "paused";
-  byId("rec-label").textContent = listening
-    ? text("Kaydı bitir", "Stop recording") +
-      " · " +
-      formatTime((Date.now() - started) / 1000)
+  // Outside the live region, so a screen reader does not read every second aloud.
+  byId("rec-time").textContent = listening
+    ? " · " + formatTime((Date.now() - started) / 1000)
+    : "";
+  const label = listening
+    ? text("Kaydı bitir", "Stop recording")
     : state === "transcribing"
       ? text("Yazıya çevriliyor…", "Transcribing…")
       : state === "paused"
@@ -49,6 +53,8 @@ function displayState() {
         : ready
           ? text("Konuşmaya başla", "Start dictating")
           : text("Model indir", "Download a model");
+  if (byId("rec-label").textContent !== label)
+    byId("rec-label").textContent = label;
 }
 
 export function dashboard(settings: Settings, available: boolean) {
@@ -82,6 +88,16 @@ export function dashboard(settings: Settings, available: boolean) {
   );
   displayState();
 }
+
+/** Catches up with what happened before the page was listening. */
+export function catchUp(info: Pick<AppInfo, "paused" | "processor">) {
+  byId("processor").textContent = info.processor;
+  if (!info.paused) return;
+  state = "paused";
+  displayState();
+}
+
+export const busy = () => state === "listening" || state === "transcribing";
 
 let revision = 0;
 
@@ -121,13 +137,16 @@ async function translatePreview(textValue: string) {
 
 function setLatest(value: string) {
   forgetTranslation();
+  edited = false;
   latest().value = value;
   byId<HTMLButtonElement>("copy").disabled = !value.trim();
 }
 
 export function updateLatest(value: string, count: number, words: number) {
+  // Erasing the history also erases what is on screen.
+  const erased = !count && storedCount > 0;
   storedCount = count;
-  if (!preview && (!value || previous !== value)) setLatest(value);
+  if (!preview && (erased || (!edited && previous !== value))) setLatest(value);
   previous = value;
   preview = false;
   byId("counts").textContent =
@@ -169,7 +188,8 @@ export async function bindDashboard(
   byId("cancel-record").onclick = () => toggle(true);
   latest().oninput = () => {
     forgetTranslation();
-    byId<HTMLButtonElement>("copy").disabled = !latest().value.trim();
+    edited = Boolean(latest().value.trim());
+    byId<HTMLButtonElement>("copy").disabled = !edited;
   };
   byId("copy").onclick = async () => {
     try {
@@ -205,7 +225,10 @@ export async function bindDashboard(
       );
   });
   window.addEventListener("assistant-enabled", (e) => {
-    byId("auto-wrap").hidden = !(e as CustomEvent<boolean>).detail;
+    const enabled = (e as CustomEvent<boolean>).detail;
+    byId("auto-wrap").hidden = !enabled;
+    // Saving other writing settings must not switch translation off.
+    if (enabled) return;
     byId<HTMLSelectElement>("translate").value = "";
     forgetTranslation();
   });
